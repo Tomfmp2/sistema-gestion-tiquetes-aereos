@@ -1,204 +1,116 @@
-# ✈️ Sistema de Gestión de Tiquetes Aéreos (CLI)
+# Tiquetes aéreos
 
-Una solución empresarial robusta basada en la consola (**CLI**), escrita en **C# / .NET** con persistencia en **MySQL** (EF Core) y una interfaz de usuario interactiva y estilizada con **Spectre.Console**. El sistema está diseñado bajo una arquitectura limpia por capas y principios de Diseño Guiado por el Dominio (DDD).
+[![CI](https://github.com/Tomfmp2/sistema-gestion-tiquetes-aereos/actions/workflows/ci.yml/badge.svg)](https://github.com/Tomfmp2/sistema-gestion-tiquetes-aereos/actions/workflows/ci.yml)
 
----
+Programa de consola para vender tiquetes de avión. El cliente escoge un vuelo, reserva, gana millas, las canjea por descuentos y hace su check-in. El agente reserva, cobra y hace el check-in de quien llega al mostrador. El administrador programa los vuelos y maneja aviones, rutas, tarifas, personal y usuarios.
 
-## 👥 Autores y Desarrolladores
-Este proyecto ha sido desarrollado por:
-- 🧑‍💻 **Jeison Cristancho**
-- 🧑‍💻 **Tomás Medina**
-- 🧑‍💻 **Alejandro Escobar**
+C# con .NET 10, Entity Framework Core y MySQL. Las pantallas son de terminal, con Spectre.Console. Lo hicimos [entre tres](#quién-hizo-qué).
 
----
+<img src="docs/recibo.png" width="480" alt="Recibo de una reservación de dos tiquetes: el canje de 25.000 millas descuenta el 10 % del primero">
 
-## 🎯 Características y Funciones Destacadas
-Este sistema va más allá de un CRUD simple, ofreciendo una experiencia premium y funcionalidades avanzadas:
+## Verlo funcionando
 
-### 🏆 1. Sistema de Fidelización por Millas
-Un completo programa de fidelización por puntos de vuelo con las siguientes características:
-- ✈️ **Acumulación Automática**: Las millas se acreditan tras completar una reserva, calculadas según la distancia real de la ruta.
-- 🎁 **Tramos de Redención Escalables**:
-  - `25,000 millas` ➡️ 10% de descuento.
-  - `80,000 millas` ➡️ 25% de descuento.
-  - `150,000 millas` ➡️ 50% de descuento.
-  - `500,000 millas` ➡️ ¡Vuelo gratis!
-- 🛡️ **Reversión Automática**: Si no se completa el Check-in antes del despegue, las millas acumuladas y la reserva se revocan.
-- 🎯 **Descuento Específico**: El beneficio aplica al primer tiquete de la reserva; los tiquetes adicionales pagan tarifa estándar.
-- 📊 **Ranking de Viajeros**: Reportes analíticos de viajeros frecuentes con ranking detallado.
+Solo hace falta Docker.
 
-### 🏢 2. Gestión Operativa Integral
-- 🗺️ **Rutas y Vuelos**: Gestión avanzada de trayectos, cálculo de distancias en kilómetros, duración estimada y millas generadas.
-- 🛫 **Administración Aeroportuaria**: Catálogos de aerolíneas (IATA de 2-3 caracteres), aeropuertos, flotas, cabinas y configuración de asientos.
-- 🎫 **Reservas y Tiquetaje**: Flujos completos desde la reserva de vuelos, asignación de asientos, pagos mediante múltiples métodos, emisión de tiquetes y Check-in con pase de abordar.
-- 🧾 **Facturación**: Desglose detallado de impuestos, tarifas y ahorros aplicados por redención de puntos.
-
-### 🖥️ 3. Interfaz de Usuario Avanzada (CLI)
-- 🧭 **Menús Interactivos**: Navegación fluida por teclado con flechas direccionales gracias a **Spectre.Console**.
-- ↩️ **Cancelación Consistente**: En cualquier formulario interactivo puedes cancelar la operación ingresando `0`, `c` o `cancelar`.
-- 🔐 **Control de Acceso Basado en Roles (RBAC)**: Menús dinámicos y segregados por privilegios:
-  - `ROOT` y `Administrador`: Acceso completo a catálogos y gestión total.
-  - `Operaciones`: Módulos operativos diarios.
-  - `Cliente`: Autogestión de reservaciones.
-
----
-
-## ⚙️ Requisitos y Dependencias del Sistema
-
-Para ejecutar el proyecto de forma local, es necesario cumplir con los siguientes requisitos previos:
-
-### 🎒 1. SDK y Herramientas
-| Dependencia | Versión Mínima | Propósito |
-| :--- | :--- | :--- |
-| 🛠️ **.NET SDK** | `net10.0` (10.0+) | Compilación y ejecución de la aplicación. |
-| 🗄️ **MySQL Server** | `8.0` o superior | Motor de base de datos relacional. |
-| 🚚 **Git** | Cualquier versión | Clonación y control de versiones. |
-
-### 🛠️ Comandos de instalación del SDK de .NET 10
-#### **Windows (vía winget)**
-```powershell
-winget install Microsoft.DotNet.SDK.10
-```
-
-#### **macOS (vía Homebrew)**
 ```bash
-brew install --cask dotnet-sdk
+git clone https://github.com/Tomfmp2/sistema-gestion-tiquetes-aereos.git
+cd sistema-gestion-tiquetes-aereos
+docker compose run --rm app
 ```
 
-#### **Linux (Ubuntu/Debian)**
+La primera vez crea la base con 18 vuelos para los próximos días. También crea la cuenta `ROOT` y muestra su contraseña una sola vez: cópiala si quieres ver la administración.
+
+Trae cinco clientes de ejemplo, todos con la contraseña `12345`:
+
+| Usuario | Millas | Qué puede probar |
+| --- | ---: | --- |
+| `luisa.herrera` | 42.500 | Canjear el 10 %, hacer check-in y cancelar para ver cómo vuelven las millas |
+| `valentina.rios` | 95.000 | Canjear el 25 % |
+| `carlos.mendoza` | 80.000 | Tiene justo lo que cuesta el 25 % |
+| `mariana.torres` | 18.750 | No le alcanza: gana reservando hasta llegar a 25.000 |
+| `sebastian.castro` | 10.000 | Ya gastó 500.000 en un vuelo gratis |
+
+Para ver el mostrador, entra como `ROOT` y crea un usuario con rol Agente en Administración aeroportuaria, Usuarios.
+
+Para borrar los datos y empezar de nuevo: `docker compose down -v`.
+
+![Vuelos disponibles, con sus cupos](docs/vuelos.png)
+
+## El recorrido de una reservación
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pendiente: reserva y gana millas
+    Pendiente --> Confirmada: hace check-in o la confirma un agente
+    Pendiente --> Expirada: vence el plazo o sale el vuelo
+    Pendiente --> Cancelada: antes del vuelo
+    Confirmada --> Cancelada: antes del vuelo
+```
+
+Al reservar se aparta un puesto de la clase elegida; la silla exacta se asigna en el check-in. Cancelar libera los puestos y devuelve las millas canjeadas.
+
+![Pases de abordar después del check-in](docs/pase.png)
+
+Cuánto se gana, cuánto cuesta cada descuento y qué pasa cuando alguien cancela o no llega está en [Programa de millas](docs/programa-de-millas.md).
+
+## Decisiones
+
+- **El último puesto se vende una sola vez.** Reservar bloquea el vuelo mientras cuenta los cupos: sillas del avión menos reservaciones activas. Una prueba pone a ocho personas a comprar el mismo puesto a la vez; una lo consigue y siete reciben el aviso.
+- **El saldo de millas no se guarda, se suma.** Cada ganancia, canje o devolución es un movimiento que nunca se edita ni se borra.
+- **Reservación, canje y millas se guardan juntos o no se guarda nada.** Si algo falla a mitad de camino, nadie pierde millas ni queda con medio tiquete.
+- **Las contraseñas se guardan con PBKDF2-SHA256, 600.000 iteraciones.** Las versiones anteriores las tenían en texto; una base vieja se corrige sola al abrir el programa.
+- **Los vuelos de ejemplo no caducan.** Cada día que se abre el programa completa los de los próximos nueve días.
+
+## El código
+
+```text
+src/Modules/       Un módulo por tema: Flights, Reservations, MilesTransactions…
+  Domain/            Reglas y valores válidos
+  Application/       Casos de uso y servicios
+  Infrastructure/    Tablas, repositorios y datos iniciales
+  UI/                Pantallas
+src/shared/        Conexión, menús, inicio de sesión y contraseñas
+Migrations/        Cambios de la base de datos
+tests/             Pruebas contra un MySQL de verdad
+```
+
+Las reglas de venta están en [`BookingService.cs`](src/Modules/Reservations/Application/Services/BookingService.cs) y las del check-in en [`SelfCheckinService.cs`](src/Modules/Checkins/Application/Services/SelfCheckinService.cs).
+
+## Desarrollo
+
+Con .NET 10 y Docker:
+
 ```bash
-wget https://dot.net/v1/dotnet-install.sh
-chmod +x dotnet-install.sh
-./dotnet-install.sh --channel 10.0
+docker compose up --detach --wait   # MySQL en el puerto 3317
+dotnet run                          # el programa, con esa base
+dotnet test tests/Tiquetes.Tests    # 58 pruebas; necesitan Docker
 ```
 
-> [!TIP]
-> Verifica la instalación exitosa ejecutando `dotnet --version` en la terminal. Debe retornar `10.x.x`.
+Las pruebas levantan su propio MySQL. Algunas abren el programa y contestan sus menús como lo haría una persona: canjear millas, vender en el mostrador, programar un vuelo.
 
----
+## Configuración
 
-## 🚀 Guía de Configuración y Ejecución
+| Variable u opción | Para qué |
+| --- | --- |
+| `MYSQL_CONNECTION` | Usar otra base de MySQL. Probado con la 9.7 |
+| `ROOT_PASSWORD` | Contraseña de `ROOT` al crearlo o restablecerlo, en vez de una generada |
+| `PLAIN_CONSOLE=1` | Menús por número y sin colores. Se activa solo cuando no hay terminal |
+| `--reset-root` | Nueva contraseña para `ROOT`, si se perdió |
+| `--validate-mappings` | Compara el modelo del código con las tablas reales |
 
-Sigue estos pasos para poner a funcionar el proyecto en tu propia máquina.
+Las opciones van al final: `docker compose run --rm app --reset-root` o `dotnet run -- --reset-root`.
 
-### 🔑 1. Configurar la Conexión a MySQL
-Para que el sistema se comunique con tu base de datos local, debes ajustar la cadena de conexión. Tienes dos opciones para hacerlo:
+## Quién hizo qué
 
-#### **Opción A: Variable de Entorno (Recomendada)**
-Configura la variable `MYSQL_CONNECTION` en tu terminal antes de ejecutar.
-- **En PowerShell (Windows):**
-  ```powershell
-  $env:MYSQL_CONNECTION="server=localhost;port=3306;database=airlinesdb;user=root;password=TU_PASSWORD;"
-  ```
-- **En Bash (macOS/Linux):**
-  ```bash
-  export MYSQL_CONNECTION="server=localhost;port=3306;database=airlinesdb;user=root;password=TU_PASSWORD;"
-  ```
+- **Alejandro Escobar:** la base común (menús, acceso y conexión), usuarios, roles, personas y direcciones.
+- **Jeison Cristancho:** vuelos, tarifas, tiquetes, check-in, pagos y facturas.
+- **Tomás Medina:** programa de millas, aerolíneas, aeropuertos, rutas, aviones, equipaje y personal.
 
-#### **Opción B: Archivo `appsettings.json`**
-Abre el archivo [appsettings.json](./appsettings.json) y actualiza el valor:
-```json
-{
-  "ConnectionStrings": {
-    "MySqlDB": "server=localhost;port=3306;database=airlinesdb;user=root;password=TU_PASSWORD;"
-  }
-}
-```
+Las reservaciones las hicimos entre los tres. En diciembre de 2026 Tomás lo retomó: contraseñas, reglas de venta, pruebas, Docker y este documento.
 
----
+## Lo que no hace
 
-### 📥 2. Primera Ejecución (Instalación y Bootstrap)
-El proyecto incluye un mecanismo de **Bootstrap automático** que crea la base de datos, aplica las migraciones y carga los datos maestros (seeds) de forma inicial.
-
-Ejecuta los siguientes comandos en la raíz del proyecto:
-```powershell
-# 1. Restaurar dependencias de NuGet
-dotnet restore
-
-# 2. Compilar el proyecto
-dotnet build
-
-# 3. Ejecutar por primera vez
-dotnet run
-```
-
----
-
-### 🔄 3. Ejecuciones Posteriores
-Una vez que la base de datos y los datos semilla ya han sido creados, puedes iniciar la aplicación normalmente con:
-```powershell
-dotnet run
-```
-
-Si necesitas forzar una migración de base de datos manual o actualizar los seeds en ejecuciones posteriores, puedes usar los siguientes parámetros especiales:
-```powershell
-# Aplicar migraciones pendientes manualmente
-dotnet run -- --migrate
-
-# Volver a cargar semillas de catálogo base (idempotente)
-dotnet run -- --seed-defaults
-
-# Volver a crear usuario ROOT por defecto
-dotnet run -- --seed-root
-```
-
----
-
-## 👤 Cuentas de Acceso por Defecto
-El sistema pre-carga usuarios de prueba para que explores todas las características de inmediato.
-
-> [!IMPORTANT]
-> **Contraseña universal de todas las cuentas por defecto: `12345`**
-
-### 🔑 Administradores
-| Nombre de Usuario (Username) | Rol | Descripción |
-| :--- | :--- | :--- |
-| `ROOT` | Administrador total | Acceso total a todos los módulos y opciones. |
-
-### ✈️ Clientes de Demostración
-Clientes con millas cargadas y reservas activas para validar el sistema de fidelización:
-| Nombre de Usuario (Username) | Nombre Completo | Millas Acumuladas |
-| :--- | :--- | :--- |
-| `valentina.rios` | Valentina Ríos | `95,000` |
-| `carlos.mendoza` | Carlos Mendoza | `230,000` |
-| `luisa.herrera` | Luisa Herrera | `42,500` |
-| `sebastian.castro` | Sebastián Castro | `510,000` |
-| `mariana.torres` | Mariana Torres | `18,750` |
-
----
-
-## 🏗️ Arquitectura del Software
-El código sigue una estructura inspirada en la arquitectura limpia (Clean Architecture) orientada a dominios:
-```
-src/
-├── Modules/                  # Módulos del sistema
-│   └── <NombreDelModulo>/    # Cada módulo está aislado
-│       ├── Domain/           # Agregados, Value Objects y reglas de negocio
-│       ├── Application/      # Casos de uso (Use Cases) y DTOs
-│       ├── Infrastructure/   # Entidades de base de datos, repositorios y seeds
-│       └── UI/               # Interfaz de consola con Spectre.Console
-└── shared/                   # Componentes transversales
-    ├── Context/              # AppDbContext y Unit of Work
-    ├── Helpers/              # Utilidades compartidas (Formatos, Menús)
-    └── Ui/                   # LoginShell y ApplicationShell
-```
-
----
-
-## 🛠️ Herramientas de Diagnóstico
-La aplicación incluye comandos en línea útiles para el mantenimiento:
-- **Validar mapeos de EF Core con la DB real:**
-  ```powershell
-  dotnet run -- --validate-mappings
-  ```
-- **Describir columnas de una tabla:**
-  ```powershell
-  dotnet run -- --describe-table=persons
-  ```
-
----
-
-## 📄 Documentación Relacionada
-- 🏆 **[Informe de Fidelización de Millas](./Informe_Fidelizacion.md)**: Reporte detallado del programa de fidelización de puntos de vuelo.
-
-
+- El pago se registra a mano: no hay pasarela.
+- Cancelar un vuelo no cancela sus reservaciones; hay que cancelarlas para liberar las millas.
+- Las horas van en UTC.
+- El registro no comprueba el correo ni el documento.
