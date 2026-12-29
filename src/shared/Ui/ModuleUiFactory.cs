@@ -424,23 +424,6 @@ public static class ModuleUiFactory
         );
     }
 
-    public static MyReservationsConsoleUI CreateMyReservationsUi(AppDbContext ctx, AuthContext auth)
-    {
-        var repo = new ReservationRepository(ctx);
-        return new MyReservationsConsoleUI(
-            auth,
-            ctx,
-            new GetReservationsByClientIdUseCase(repo),
-            new CreateReservationUseCase(repo)
-        );
-    }
-
-    public static CreateMyReservationConsoleUI CreateCreateMyReservationUi(AppDbContext ctx, AuthContext auth)
-    {
-        var repo = new ReservationRepository(ctx);
-        return new CreateMyReservationConsoleUI(auth, new CreateReservationUseCase(repo));
-    }
-
     public static ClientReservationsConsoleUI CreateClientReservationsUi(AppDbContext ctx, AuthContext auth)
     {
         var repo = new ReservationRepository(ctx);
