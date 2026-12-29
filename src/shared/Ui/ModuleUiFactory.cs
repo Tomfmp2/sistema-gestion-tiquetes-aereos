@@ -406,7 +406,7 @@ public static class ModuleUiFactory
         );
     }
 
-    public static ClientReservationsConsoleUI CreateClientReservationsUi(AppDbContext ctx, int? clientId) =>
+    public static ClientReservationsConsoleUI CreateClientReservationsUi(AppDbContext ctx, int clientId) =>
         new(
             clientId,
             ctx,
@@ -434,10 +434,8 @@ public static class ModuleUiFactory
         return new UserConsoleUI(ctx, service);
     }
 
-    public static MilesTransactionConsoleUI CreateMilesTransactionUi(AppDbContext ctx, AuthContext? auth = null) =>
-        new(
-            CreateMilesService(ctx),
-            auth,
-            auth?.ClientId is { } clientId ? CreateClientReservationsUi(ctx, clientId).CreateAsync : null
-        );
+    public static MilesTransactionConsoleUI CreateMilesAdministrationUi(AppDbContext ctx) => new(CreateMilesService(ctx));
+
+    public static MilesTransactionConsoleUI CreateClientMilesUi(AppDbContext ctx, int clientId) =>
+        new(CreateMilesService(ctx), clientId, CreateClientReservationsUi(ctx, clientId).CreateAsync);
 }

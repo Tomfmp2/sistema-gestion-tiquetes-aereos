@@ -69,7 +69,7 @@ public static class ApplicationShell
                 ("Tickets", () => ModuleUiFactory.CreateTicketUi(context).RunAsync().GetAwaiter().GetResult()),
                 ("Check-ins", () => ModuleUiFactory.CreateCheckinUi(context).RunAsync().GetAwaiter().GetResult()),
                 ("Facturas", () => ModuleUiFactory.CreateInvoiceUi(context).RunAsync().GetAwaiter().GetResult()),
-                ("Programa de Fidelización (Millas)", () => ModuleUiFactory.CreateMilesTransactionUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Programa de Fidelización (Millas)", () => ModuleUiFactory.CreateMilesAdministrationUi(context).RunAsync().GetAwaiter().GetResult()),
 
                 ("Volver", () => exit = true),
             };
@@ -169,16 +169,23 @@ public static class ApplicationShell
             {
                 items.Add(("Atención al cliente", () => RunAgentMenu(context)));
             }
-            else
+            else if (auth.ClientId is { } clientId)
             {
                 items.Add((
                     "Reservaciones",
-                    () => ModuleUiFactory.CreateClientReservationsUi(context, auth.ClientId).RunAsync().GetAwaiter().GetResult()
+                    () => ModuleUiFactory.CreateClientReservationsUi(context, clientId).RunAsync().GetAwaiter().GetResult()
                 ));
                 items.Add((
                     "Mis Millas (Fidelización)",
-                    () => ModuleUiFactory.CreateMilesTransactionUi(context, auth).RunAsync().GetAwaiter().GetResult()
+                    () => ModuleUiFactory.CreateClientMilesUi(context, clientId).RunAsync().GetAwaiter().GetResult()
                 ));
+            }
+            else
+            {
+                SpectreUi.MarkupLineOrPlain(
+                    "[yellow]Tu usuario no está asociado a un cliente. Contacta a la administración.[/]",
+                    "Tu usuario no está asociado a un cliente. Contacta a la administración."
+                );
             }
 
             items.Add((

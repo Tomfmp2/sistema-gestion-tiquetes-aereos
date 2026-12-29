@@ -24,14 +24,14 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.UI;
 /// </summary>
 public sealed class ClientReservationsConsoleUI : IModuleUI
 {
-    private readonly int? _clientId;
+    private readonly int _clientId;
     private readonly AppDbContext _ctx;
     private readonly GetReservationsByClientIdUseCase _getByClient;
     private readonly BookingService _bookings;
     private readonly SelfCheckinService _checkins;
 
     public ClientReservationsConsoleUI(
-        int? clientId,
+        int clientId,
         AppDbContext ctx,
         GetReservationsByClientIdUseCase getByClient,
         BookingService bookings,
@@ -60,16 +60,6 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
         while (!exit)
         {
             SpectreUi.ModuleHeader("Reservaciones", "Crear / ver / check-in / cancelar");
-
-            if (_clientId is null)
-            {
-                SpectreUi.MarkupLineOrPlain(
-                    "[yellow]Tu usuario no está asociado a un cliente.[/] [dim](no hay client_id; contacta administración.)[/]",
-                    "Tu usuario no está asociado a un cliente (no hay client_id; contacta administración)."
-                );
-                SpectreUi.Pause();
-                return;
-            }
 
             // Validar automáticamente reservas expiradas al entrar al menú
             await ReleaseExpiredAsync();
@@ -114,7 +104,7 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
 
     public async Task ListAsync(string title = "Mis reservaciones")
     {
-        var list = await _getByClient.ExecuteAsync(_clientId!.Value);
+        var list = await _getByClient.ExecuteAsync(_clientId);
         if (!list.Any())
         {
             SpectreUi.MarkupLineOrPlain("[grey]No hay reservaciones.[/]", "No hay reservaciones.");
@@ -198,7 +188,7 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
         await EnsureBillingAddressAsync();
 
         var receipt = await _bookings.BookAsync(new BookingRequest(
-            ClientId: _clientId!.Value,
+            ClientId: _clientId,
             FlightId: flight.Id,
             DocumentTypeId: docTypeId,
             PassengerTypeId: passengerTypeId,
@@ -522,7 +512,7 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
 
     private async Task Checkin()
     {
-        var pending = (await _checkins.GetUpcomingAsync(_clientId!.Value)).Where(r => r.PendingPassengers > 0).ToList();
+        var pending = (await _checkins.GetUpcomingAsync(_clientId)).Where(r => r.PendingPassengers > 0).ToList();
         if (pending.Count == 0)
         {
             SpectreUi.MarkupLineOrPlain(
@@ -537,10 +527,10 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
 
         var baggageTypes = await _ctx.BaggageTypes.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
         var bags = new Dictionary<int, IReadOnlyList<CheckedBag>>();
-        foreach (var passenger in await _checkins.GetPendingPassengersAsync(_clientId!.Value, reservationId))
+        foreach (var passenger in await _checkins.GetPendingPassengersAsync(_clientId, reservationId))
             bags[passenger.ReservationPassengerId] = PromptBaggage(passenger, baggageTypes);
 
-        await _checkins.CheckInAsync(_clientId!.Value, reservationId, bags);
+        await _checkins.CheckInAsync(_clientId, reservationId, bags);
         await ShowBoardingPassesAsync(reservationId);
         SpectreUi.MarkupLineOrPlain("[green]Check-in realizado.[/]", "Check-in realizado.");
     }
@@ -601,7 +591,7 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
 
     private async Task ViewTickets()
     {
-        var withPass = await _checkins.GetWithBoardingPassAsync(_clientId!.Value);
+        var withPass = await _checkins.GetWithBoardingPassAsync(_clientId);
         if (withPass.Count == 0)
         {
             SpectreUi.MarkupLineOrPlain(

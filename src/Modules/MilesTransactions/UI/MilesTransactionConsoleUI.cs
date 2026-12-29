@@ -1,7 +1,6 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Domain;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Routes.Domain.ValueObject;
-using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 
@@ -10,17 +9,23 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.UI;
 public sealed class MilesTransactionConsoleUI : IModuleUI
 {
     private readonly IMilesTransactionService _service;
-    private readonly AuthContext? _auth;
-    private readonly Func<MilesDiscountTier, Task>? _reserveWithDiscount;
+    private readonly (int Id, Func<MilesDiscountTier, Task> ReserveWithDiscount)? _client;
 
-    public MilesTransactionConsoleUI(
-        IMilesTransactionService service,
-        AuthContext? auth = null,
-        Func<MilesDiscountTier, Task>? reserveWithDiscount = null)
+    /// <summary>Para administración: el saldo de cualquier cliente, ajustes y reportes.</summary>
+    public MilesTransactionConsoleUI(IMilesTransactionService service)
     {
         _service = service;
-        _auth = auth;
-        _reserveWithDiscount = reserveWithDiscount;
+    }
+
+    /// <summary>Para un cliente: su saldo y sus canjes.</summary>
+    public MilesTransactionConsoleUI(
+        IMilesTransactionService service,
+        int clientId,
+        Func<MilesDiscountTier, Task> reserveWithDiscount
+    )
+        : this(service)
+    {
+        _client = (clientId, reserveWithDiscount);
     }
 
     public async Task RunAsync()
@@ -32,7 +37,7 @@ public sealed class MilesTransactionConsoleUI : IModuleUI
 
             var items = new List<(string Label, Action Action)>();
 
-            if (_auth != null && _auth.ClientId.HasValue)
+            if (_client is not null)
             {
                 items.Add(("Ver mi saldo de millas", () => GetMyBalance()));
                 items.Add(("Redimir mis millas (descuento en vuelo)", () => SpectreUi.RunOptionAsync(RedeemMyMiles).GetAwaiter().GetResult()));
@@ -63,7 +68,7 @@ public sealed class MilesTransactionConsoleUI : IModuleUI
     {
         SpectreUi.ModuleHeader("Redimir Millas", "Canjea tus millas por descuentos en vuelos");
 
-        var clientId = _auth!.ClientId!.Value;
+        var (clientId, reserveWithDiscount) = _client!.Value;
         var balance = await _service.GetClientBalanceAsync(clientId);
 
         // ── 1. Mostrar saldo actual ──────────────────────────
@@ -128,7 +133,7 @@ public sealed class MilesTransactionConsoleUI : IModuleUI
         );
 
         // ── 5. Iniciar flujo de reserva con descuento ────────
-        await _reserveWithDiscount!(selected);
+        await reserveWithDiscount(selected);
 
         // Mostrar saldo actualizado
         var newBalance = await _service.GetClientBalanceAsync(clientId);
@@ -147,7 +152,7 @@ public sealed class MilesTransactionConsoleUI : IModuleUI
         try
         {
             SpectreUi.ModuleHeader("Mi Saldo de Millas", null);
-            var balance = _service.GetClientBalanceAsync(_auth!.ClientId!.Value).Result;
+            var balance = _service.GetClientBalanceAsync(_client!.Value.Id).Result;
             
             SpectreUi.MarkupLineOrPlain($"[green]Tu saldo actual es: {balance:N0} millas[/]", $"Tu saldo actual es: {balance:N0} millas");
 
