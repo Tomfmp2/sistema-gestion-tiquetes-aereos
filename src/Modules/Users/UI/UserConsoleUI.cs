@@ -8,6 +8,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.PhoneCodes.Infrastructure.En
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SystemRoles.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Application.Services;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Domain.ValueObjet;
 using UserAggregate = sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Domain.Aggregate.User;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Clients.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
@@ -57,10 +58,7 @@ public sealed class UserConsoleUI : IModuleUI
             if (string.IsNullOrWhiteSpace(username))
                 throw new InvalidOperationException("Username es obligatorio.");
 
-            var password = SpectreUi.PromptRequiredCancelable(
-                "Contraseña",
-                "se guardará tal cual o como SHA-256 hex (0/c/cancelar para salir)"
-            );
+            var password = SpectreUi.PromptNewPassword(UserPasswordHash.MinimumPasswordLength);
 
             var (roleId, roleName) = await PromptRoleByNameAsync();
 
@@ -136,7 +134,7 @@ public sealed class UserConsoleUI : IModuleUI
                 created = await _service.CreateAsync(
                     new CreateUserRequest(
                         Username: username,
-                        PasswordHash: password,
+                        Password: password,
                         PersonId: personId,
                         SystemRoleId: roleId,
                         IsActive: isActive
@@ -496,10 +494,9 @@ public sealed class UserConsoleUI : IModuleUI
             var id = SpectreUi.PromptIntRequiredCancelable("ID", "0/c/cancelar para salir", min: 1);
 
             var username = SpectreUi.PromptRequiredCancelable("Nuevo username", "0/c/cancelar para salir").Trim();
-            var password = SpectreUi.PromptRequiredCancelable(
-                "Nueva contraseña",
-                "se guardará tal cual o como SHA-256 hex (0/c/cancelar para salir)"
-            );
+            var newPassword = SpectreUi.PromptBool("¿Cambiar la contraseña?", defaultValue: false)
+                ? SpectreUi.PromptNewPassword(UserPasswordHash.MinimumPasswordLength)
+                : null;
 
             var (roleId, _) = await PromptRoleByNameAsync();
 
@@ -519,7 +516,7 @@ public sealed class UserConsoleUI : IModuleUI
                 new UpdateUserRequest(
                     Id: id,
                     Username: username,
-                    PasswordHash: password,
+                    NewPassword: newPassword,
                     PersonId: personId,
                     SystemRoleId: roleId,
                     IsActive: isActive,

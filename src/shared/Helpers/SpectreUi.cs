@@ -377,6 +377,49 @@ public static class SpectreUi
         return t;
     }
 
+    /// <summary>Pide una contraseña nueva dos veces, sin mostrarla mientras se escribe.</summary>
+    public static string PromptNewPassword(int minimumLength)
+    {
+        while (true)
+        {
+            var password = PromptSecret($"Contraseña (mínimo {minimumLength} caracteres; 0/c/cancelar para salir)");
+            if (CancelTokens.Any(x => string.Equals(x, password.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw new OperationCanceledException("Operación cancelada por el usuario.");
+
+            if (password.Trim().Length < minimumLength)
+            {
+                MarkupLineOrPlain(
+                    $"[red]Debe tener al menos {minimumLength} caracteres.[/]",
+                    $"Debe tener al menos {minimumLength} caracteres."
+                );
+                continue;
+            }
+
+            if (PromptSecret("Repite la contraseña") == password)
+                return password;
+
+            MarkupLineOrPlain("[red]Las contraseñas no coinciden.[/]", "Las contraseñas no coinciden.");
+        }
+    }
+
+    private static string PromptSecret(string label)
+    {
+        if (CanUseAnsiPrompts)
+        {
+            try
+            {
+                return AnsiConsole.Prompt(new TextPrompt<string>($"[yellow]{label}[/]:").Secret().AllowEmpty());
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+            {
+                DisableRichConsole();
+            }
+        }
+
+        Console.Write($"{label}: ");
+        return ReadLine();
+    }
+
     public static int PromptIntRequired(string label, string? help = null, int? min = null)
     {
         while (true)

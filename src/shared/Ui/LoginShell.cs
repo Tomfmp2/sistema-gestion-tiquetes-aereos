@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using Spectre.Console;
@@ -12,9 +10,11 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.Persons.Infrastructure.Entit
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PhoneCodes.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Sessions.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SystemRoles.Infrastructure.Entity;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Domain.ValueObjet;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Security;
 
 namespace sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -122,7 +122,8 @@ public static class LoginShell
                     continue;
                 }
 
-                if (!VerifyPassword(password, user.PasswordHash ?? string.Empty))
+                var check = PasswordHasher.Check(password, user.PasswordHash ?? string.Empty);
+                if (check == PasswordCheck.Wrong)
                 {
                     SpectreUi.MarkupLineOrPlain(
                         "[red]Usuario/contraseña inválidos.[/]",
@@ -134,10 +135,13 @@ public static class LoginShell
 
                 // Actualizamos LastAccessAt sin usar Attach (evita conflicto de tracking).
                 var utcNow = DateTime.UtcNow;
+                var passwordHash = check == PasswordCheck.CorrectButOutdated
+                    ? PasswordHasher.Hash(password)
+                    : user.PasswordHash;
                 await context.Set<UserEntity>()
                     .Where(u => u.Id == user.Id)
                     .ExecuteUpdateAsync(
-                        s => s.SetProperty(u => u.LastAccessAt, utcNow),
+                        s => s.SetProperty(u => u.LastAccessAt, utcNow).SetProperty(u => u.PasswordHash, passwordHash),
                         cancellationToken
                     );
 
@@ -281,30 +285,6 @@ public static class LoginShell
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    private static bool VerifyPassword(string password, string storedHash)
-    {
-        if (string.Equals(password, storedHash, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        var sha256Hex = Sha256Hex(password);
-        return string.Equals(sha256Hex, storedHash, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string Sha256Hex(string input)
-    {
-        var bytes = Encoding.UTF8.GetBytes(input);
-        var hash = SHA256.HashData(bytes);
-        var sb = new StringBuilder(hash.Length * 2);
-        foreach (var b in hash)
-        {
-            sb.Append(b.ToString("x2"));
-        }
-
-        return sb.ToString();
-    }
-
     private static bool IsTransientConnectionError(Exception ex)
     {
         // EF Core suele envolver como InvalidOperationException cuando falla la estrategia de ejecución.
@@ -328,7 +308,7 @@ public static class LoginShell
         SpectreUi.ModuleHeader("Registro", "Crear un usuario (Cliente) desde el login");
 
         var username = SpectreUi.PromptRequiredCancelable("Username", "0/c/cancelar para salir").Trim();
-        var password = SpectreUi.PromptRequiredCancelable("Contraseña", "0/c/cancelar para salir");
+        var password = SpectreUi.PromptNewPassword(UserPasswordHash.MinimumPasswordLength);
 
         var firstName = SpectreUi.PromptRequiredCancelable("Nombre", "0/c/cancelar para salir").Trim();
         var lastName = SpectreUi.PromptRequiredCancelable("Apellido", "0/c/cancelar para salir").Trim();
@@ -379,7 +359,7 @@ public static class LoginShell
             var user = new UserEntity
             {
                 Username = username,
-                PasswordHash = password,
+                PasswordHash = UserPasswordHash.FromPassword(password).Value,
                 PersonId = personId,
                 SystemRoleId = roleId,
                 IsActive = true,

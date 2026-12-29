@@ -6,10 +6,8 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.Permissions.Infrastructure.Entity;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.RolePermissions.Infrastructure.Entity;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.SystemRoles.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Seed;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationStatuses.Infrastructure.Data;
 using ContinentCatalogSeed = sistema_gestor_de_tiquetes_aereos.Src.Modules.Continents.Infrastructure.Seed.CatalogSeed;
 using CountryCatalogSeed = sistema_gestor_de_tiquetes_aereos.Src.Modules.Countries.Infrastructure.Seed.CatalogSeed;
@@ -36,14 +34,20 @@ try
         // Bootstrap automático (sin flags):
         // - Asegura que el esquema esté actualizado (migraciones)
         // - Carga catálogos mínimos para que el sistema funcione
-        // - Garantiza usuario ROOT (admin) con permisos base
+        // - Crea el usuario ROOT (admin) con permisos base la primera vez
         //
         // Todo es idempotente: se puede ejecutar en cada arranque sin duplicar datos.
         context.Database.Migrate();
         Console.WriteLine("Conexión exitosa. Migraciones aplicadas.");
 
+        await LegacyPasswords.HashPlainTextAsync(context);
         await EnsureDefaultsAsync(context);
-        await SeedRootUserAsync(context);
+
+        var configuredRootPassword = Environment.GetEnvironmentVariable("ROOT_PASSWORD");
+        if (await RootUserSeed.EnsureAsync(context, configuredRootPassword) is { } initialPassword)
+        {
+            AnnounceRootPassword(initialPassword, configuredRootPassword);
+        }
 
         var migrateRequested =
             args.Any(a => string.Equals(a, "--migrate", StringComparison.OrdinalIgnoreCase))
@@ -78,11 +82,12 @@ try
             return;
         }
 
-        if (args.Any(a => string.Equals(a, "--seed-root", StringComparison.OrdinalIgnoreCase)))
+        if (args.Any(a => string.Equals(a, "--reset-root", StringComparison.OrdinalIgnoreCase)))
         {
-            // Asegura que el catálogo mínimo exista antes de crear usuario ROOT.
-            context.Database.Migrate();
-            await SeedRootUserAsync(context);
+            AnnounceRootPassword(
+                await RootUserSeed.ResetPasswordAsync(context, configuredRootPassword),
+                configuredRootPassword
+            );
             return;
         }
 
@@ -165,108 +170,18 @@ static async Task TryCreateDatabaseIfMissingAsync()
     }
 }
 
-static async Task SeedRootUserAsync(sistema_gestor_de_tiquetes_aereos.Src.Shared.Context.AppDbContext context)
+static void AnnounceRootPassword(string password, string? configured)
 {
-    const string username = "ROOT";
-    const string passwordHash = "12345"; // LoginShell soporta password plano o SHA-256 hex
-
-    // Preferimos el rol administrador “canónico” del seed (Id=1 / nombre Administrador),
-    // pero mantenemos compatibilidad con BDs que aún usan "admin"/"ROOT".
-    var role = await context.Set<SystemRoleEntity>()
-        .OrderBy(r => r.Id)
-        .FirstOrDefaultAsync(r => r.Id == 1)
-        ?? await context.Set<SystemRoleEntity>()
-            .OrderBy(r => r.Id)
-            .FirstOrDefaultAsync(r =>
-                r.Name == "Administrador"
-                || r.Name == "ADMINISTRADOR"
-                || r.Name == "admin"
-                || r.Name == "ADMIN"
-                || r.Name == "root"
-                || r.Name == "ROOT");
-
-    if (role is null)
+    if (password == configured)
     {
-        role = new SystemRoleEntity { Name = "admin", Description = "Administrador del sistema" };
-        context.Set<SystemRoleEntity>().Add(role);
-        await context.SaveChangesAsync();
-    }
-
-    // Aseguramos permisos base y que el rol admin tenga TODOS los permisos.
-    // (Si la BD fue creada por SQL legacy, esto evita quedar sin acceso.)
-    var permissionNames = new[]
-    {
-        ("reservations.manage", "Gestionar reservas"),
-        ("flights.manage", "Gestionar vuelos"),
-        ("catalogs.manage", "Gestionar catálogos del sistema"),
-        ("fares.manage", "Gestionar tarifas"),
-        ("payments.manage", "Gestionar pagos"),
-        ("tickets.manage", "Gestionar tickets"),
-        ("checkins.manage", "Gestionar check-ins"),
-        ("invoices.manage", "Gestionar facturas"),
-        ("security.manage", "Gestionar roles/permisos"),
-        ("airport.agent", "Operación aeroportuaria (agente)"),
-        ("reports.view", "Consultar reportes")
-    };
-
-    foreach (var (name, desc) in permissionNames)
-    {
-        var perm = await context.Set<PermissionEntity>()
-            .FirstOrDefaultAsync(p => p.Name != null && p.Name == name);
-
-        if (perm is null)
-        {
-            perm = new PermissionEntity { Name = name, Description = desc };
-            context.Set<PermissionEntity>().Add(perm);
-            await context.SaveChangesAsync();
-        }
-
-        var linkExists = await context.Set<RolePermissionEntity>()
-            .AsNoTracking()
-            .AnyAsync(rp => rp.RoleId == role.Id && rp.PermissionId == perm.Id);
-
-        if (!linkExists)
-        {
-            context.Set<RolePermissionEntity>().Add(new RolePermissionEntity
-            {
-                RoleId = role.Id,
-                PermissionId = perm.Id
-            });
-            await context.SaveChangesAsync();
-        }
-    }
-
-    var existing = await context.Set<UserEntity>().FirstOrDefaultAsync(u =>
-        u.Username != null && u.Username.ToUpper() == username.ToUpperInvariant()
-    );
-    if (existing is not null)
-    {
-        existing.PasswordHash = passwordHash;
-        existing.IsActive = true;
-        existing.SystemRoleId = role.Id;
-        existing.UpdatedAt = DateTime.UtcNow;
-        await context.SaveChangesAsync();
-        Console.WriteLine("ROOT ya existía. Contraseña actualizada a 12345 y activado.");
+        Console.WriteLine("Usuario ROOT listo, con la contraseña de ROOT_PASSWORD.");
         return;
     }
 
-    var now = DateTime.UtcNow;
-    var user = new UserEntity
-    {
-        Username = username,
-        PasswordHash = passwordHash,
-        PersonId = null,
-        SystemRoleId = role.Id,
-        IsActive = true,
-        LastAccessAt = null,
-        CreatedAt = now,
-        UpdatedAt = now
-    };
-
-    context.Set<UserEntity>().Add(user);
-    await context.SaveChangesAsync();
-
-    Console.WriteLine($"Usuario ROOT creado (role_id={role.Id}). Contraseña: 12345");
+    Console.WriteLine("Usuario ROOT listo. Guarda su contraseña, no se vuelve a mostrar:");
+    Console.WriteLine($"    {password}");
+    // La pantalla de acceso limpia la consola: sin la pausa no daría tiempo de copiarla.
+    SpectreUi.Pause();
 }
 
 static async Task DescribeTableAsync(sistema_gestor_de_tiquetes_aereos.Src.Shared.Context.AppDbContext context, string table)
