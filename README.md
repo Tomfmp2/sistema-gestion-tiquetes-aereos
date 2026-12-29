@@ -200,6 +200,5 @@ La aplicación incluye comandos en línea útiles para el mantenimiento:
 
 ## 📄 Documentación Relacionada
 - 🏆 **[Informe de Fidelización de Millas](./Informe_Fidelizacion.md)**: Reporte detallado del programa de fidelización de puntos de vuelo.
-- 📝 **[PROMPTS-PROYECTO.md](./PROMPTS-PROYECTO.md)**: Notas de ingeniería y prompts utilizados.
 
 
