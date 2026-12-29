@@ -184,7 +184,8 @@ public sealed class ConsoleTests(MySqlFixture fixture)
     {
         await using var program = ConsoleProgram.Start(fixture.ConnectionString);
 
-        await program.AnswerAsync("Elige una opción", "2");
+        await program.AnswerAsync("Elige una opción", "3");
+        await program.AnswerAsync("Opción no válida", "2");
         await program.AnswerAsync("Username", "nuevo.cliente");
         await program.AnswerAsync("Contraseña (mínimo 8", "corta");
         await program.AnswerAsync("al menos 8 caracteres", "clave-segura");

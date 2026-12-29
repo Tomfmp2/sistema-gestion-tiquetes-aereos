@@ -246,14 +246,21 @@ public static class LoginShell
         Console.WriteLine("1) Iniciar sesión");
         Console.WriteLine("2) Registrarse (nuevo usuario cliente)");
         Console.WriteLine("0) Salir");
-        Console.Write("Elige una opción (número): ");
-        var raw = SpectreUi.ReadLine().Trim();
-        return raw switch
+        while (true)
         {
-            "2" => LoginAction.Register,
-            "0" => LoginAction.Exit,
-            _ => LoginAction.Login
-        };
+            Console.Write("Elige una opción (número): ");
+            switch (SpectreUi.ReadLine().Trim())
+            {
+                case "1":
+                    return LoginAction.Login;
+                case "2":
+                    return LoginAction.Register;
+                case "0":
+                    return LoginAction.Exit;
+            }
+
+            Console.WriteLine("Opción no válida.");
+        }
     }
 
     private static (string Username, string Password) PromptLoginPlain()
