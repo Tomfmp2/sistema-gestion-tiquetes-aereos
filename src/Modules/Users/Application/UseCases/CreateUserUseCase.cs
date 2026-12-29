@@ -29,7 +29,7 @@ public sealed class CreateUserUseCase : ICreateUserUseCase
     {
         var x = UserAggregate.CreateNew(
             UserUsername.Create(request.Username),
-            UserPasswordHash.Create(request.PasswordHash),
+            UserPasswordHash.FromPassword(request.Password),
             request.PersonId,
             UserSystemRoleId.Create(request.SystemRoleId),
             request.IsActive

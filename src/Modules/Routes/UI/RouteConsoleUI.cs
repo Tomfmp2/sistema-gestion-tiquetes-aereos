@@ -60,10 +60,10 @@ public class RouteConsoleUI : IModuleUI
             var dist = PromptNullableInt("Distancia (km)", "opcional");
             var dur = PromptNullableInt("Duración estimada (min)", "opcional");
             
-            // Sugerir millas: Distancia * 10 para que sea una escala "real" pero alcanzable en el examen
-            var suggestedMiles = dist.HasValue ? (dist.Value * 10m).ToString() : "5000";
+            // Se sugieren según la distancia; quien crea la ruta puede cambiarlas.
+            var suggestedMiles = dist.HasValue ? (dist.Value * RouteMiles.PerKilometer).ToString() : "5000";
             var milesRaw = SpectreUi.PromptOptionalCancelable("Millas por ticket", $"sugerido: {suggestedMiles}");
-            var miles = decimal.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
+            var miles = NumberInput.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
             
             await _createUseCase.ExecuteAsync(
                 OriginAirportId.Create(origin),
@@ -188,9 +188,9 @@ public class RouteConsoleUI : IModuleUI
             var dist = PromptNullableInt("Distancia (km)", "opcional");
             var dur = PromptNullableInt("Duración estimada (min)", "opcional");
             
-            var suggestedMiles = dist.HasValue ? (dist.Value * 10m).ToString() : "5000";
+            var suggestedMiles = dist.HasValue ? (dist.Value * RouteMiles.PerKilometer).ToString() : "5000";
             var milesRaw = SpectreUi.PromptOptionalCancelable("Millas por ticket", $"sugerido: {suggestedMiles}");
-            var miles = decimal.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
+            var miles = NumberInput.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
             
             await _updateUseCase.ExecuteAsync(
                 RouteId.Create(id),

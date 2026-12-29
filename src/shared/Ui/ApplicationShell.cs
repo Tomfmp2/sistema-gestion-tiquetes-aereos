@@ -69,7 +69,7 @@ public static class ApplicationShell
                 ("Tickets", () => ModuleUiFactory.CreateTicketUi(context).RunAsync().GetAwaiter().GetResult()),
                 ("Check-ins", () => ModuleUiFactory.CreateCheckinUi(context).RunAsync().GetAwaiter().GetResult()),
                 ("Facturas", () => ModuleUiFactory.CreateInvoiceUi(context).RunAsync().GetAwaiter().GetResult()),
-                ("Programa de Fidelización (Millas)", () => ModuleUiFactory.CreateMilesTransactionUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Programa de Fidelización (Millas)", () => ModuleUiFactory.CreateMilesAdministrationUi(context).RunAsync().GetAwaiter().GetResult()),
 
                 ("Volver", () => exit = true),
             };
@@ -104,43 +104,25 @@ public static class ApplicationShell
         }
     }
 
-    /// <summary>
-    /// Catálogos y operación (flota, red, tripulación, etc.) para rol administrador o ROOT.
-    /// </summary>
-    private static void AppendAdministrationModules(
-        List<(string Label, Action Action)> items,
-        AppDbContext context
-    )
+    private static void RunAgentMenu(AppDbContext context)
     {
-        void Add(string label, Func<Task> runAsync) =>
-            items.Add((label, () => runAsync().GetAwaiter().GetResult()));
+        var exit = false;
+        while (!exit)
+        {
+            SpectreUi.ModuleHeader("Atención al cliente", "Reservaciones, recaudo y documentos de viaje");
 
-        Add("Aerolíneas", () => ModuleUiFactory.CreateAirlineUi(context).RunAsync());
-        Add("Aeropuertos", () => ModuleUiFactory.CreateAirportUi(context).RunAsync());
-        Add("Aeropuerto ↔ Aerolínea", () => ModuleUiFactory.CreateAirportAirlineUi(context).RunAsync());
-        Add("Rutas", () => ModuleUiFactory.CreateRouteUi(context).RunAsync());
-        Add("Escalas de ruta", () => ModuleUiFactory.CreateRouteLayoverUi(context).RunAsync());
-        Add("Temporadas", () => ModuleUiFactory.CreateSeasonUi(context).RunAsync());
-        Add("Fabricantes de avión", () => ModuleUiFactory.CreateAircraftManufacturerUi(context).RunAsync());
-        Add("Modelos de avión", () => ModuleUiFactory.CreateAircraftModelUi(context).RunAsync());
-        Add("Aviones", () => ModuleUiFactory.CreateAircraftUi(context).RunAsync());
-        Add("Tipos de cabina", () => ModuleUiFactory.CreateCabinTypeUi(context).RunAsync());
-        Add("Configuración de cabina", () => ModuleUiFactory.CreateCabinConfigurationUi(context).RunAsync());
-        Add("Tipos de ubicación de asiento", () => ModuleUiFactory.CreateSeatLocationTypeUi(context).RunAsync());
-        Add("Estados de vuelo", () => ModuleUiFactory.CreateFlightStatusUi(context).RunAsync());
-        Add("Roles de vuelo", () => ModuleUiFactory.CreateFlightRoleUi(context).RunAsync());
-        Add("Asientos por vuelo", () => ModuleUiFactory.CreateFlightSeatUi(context).RunAsync());
-        Add(
-            "Asignaciones de tripulación",
-            () => ModuleUiFactory.CreateFlightAssignmentUi(context).RunAsync()
-        );
-        Add("Personal", () => ModuleUiFactory.CreateStaffUi(context).RunAsync());
-        Add("Cargos", () => ModuleUiFactory.CreateStaffPositionUi(context).RunAsync());
-        Add("Estados de disponibilidad", () => ModuleUiFactory.CreateAvailabilityStatusUi(context).RunAsync());
-        Add("Disponibilidad del personal", () => ModuleUiFactory.CreateStaffAvailabilityUi(context).RunAsync());
-        Add("Tipos de equipaje", () => ModuleUiFactory.CreateBaggageTypeUi(context).RunAsync());
-        Add("Equipaje", () => ModuleUiFactory.CreateBaggageUi(context).RunAsync());
-        Add("Programa de Fidelización (Millas)", () => ModuleUiFactory.CreateMilesTransactionUi(context).RunAsync());
+            var items = new List<(string Label, Action Action)>
+            {
+                ("Reservaciones (para clientes)", () => ModuleUiFactory.CreateAgentReservationsUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Pagos", () => ModuleUiFactory.CreatePaymentUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Tickets", () => ModuleUiFactory.CreateTicketUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Check-ins", () => ModuleUiFactory.CreateCheckinUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Facturas", () => ModuleUiFactory.CreateInvoiceUi(context).RunAsync().GetAwaiter().GetResult()),
+                ("Volver", () => exit = true),
+            };
+
+            MenuLogic.RunMenu(items);
+        }
     }
 
     public static async Task<AppExitReason?> RunAsync(
@@ -161,9 +143,10 @@ public static class ApplicationShell
 
             var items = new List<(string Label, Action Action)>();
 
-            // - ROOT: mismos módulos de administración + "Mis reservaciones"
-            // - admin: todos los módulos de administración/operación disponibles en consola
-            // - usuario normal: solo sus reservaciones
+            // - ROOT y administradores: todos los módulos disponibles en consola
+            // - operaciones: vuelos, tarifas y ventas
+            // - agente: ventas y atención a nombre de un cliente
+            // - cliente: solo sus reservaciones y sus millas
             var isRoot = string.Equals(auth.Username, "ROOT", StringComparison.OrdinalIgnoreCase);
             var roleKey = NormalizeRoleKey(auth.RoleName);
             var isAdmin =
@@ -174,16 +157,7 @@ public static class ApplicationShell
                 || roleKey.Contains("administrador", StringComparison.Ordinal);
             var isOperations = roleKey == "operaciones" || roleKey.Contains("operaciones", StringComparison.Ordinal);
 
-            if (isRoot)
-            {
-                items.Add(("Usuarios", () => ModuleUiFactory.CreateUserUi(context).RunAsync().GetAwaiter().GetResult()));
-                AppendAdministrationModules(items, context);
-                items.Add((
-                    "Mis reservaciones",
-                    () => ModuleUiFactory.CreateMyReservationsUi(context, auth).RunAsync().GetAwaiter().GetResult()
-                ));
-            }
-            else if (isAdmin)
+            if (isRoot || isAdmin)
             {
                 items.Add(("Administración aeroportuaria", () => RunAirportAdministrationMenu(context)));
             }
@@ -191,16 +165,27 @@ public static class ApplicationShell
             {
                 items.Add(("Operación aeroportuaria", () => RunOperationsMenu(context)));
             }
-            else
+            else if (roleKey == "agente")
+            {
+                items.Add(("Atención al cliente", () => RunAgentMenu(context)));
+            }
+            else if (auth.ClientId is { } clientId)
             {
                 items.Add((
                     "Reservaciones",
-                    () => ModuleUiFactory.CreateClientReservationsUi(context, auth).RunAsync().GetAwaiter().GetResult()
+                    () => ModuleUiFactory.CreateClientReservationsUi(context, clientId).RunAsync().GetAwaiter().GetResult()
                 ));
                 items.Add((
                     "Mis Millas (Fidelización)",
-                    () => ModuleUiFactory.CreateMilesTransactionUi(context, auth).RunAsync().GetAwaiter().GetResult()
+                    () => ModuleUiFactory.CreateClientMilesUi(context, clientId).RunAsync().GetAwaiter().GetResult()
                 ));
+            }
+            else
+            {
+                SpectreUi.MarkupLineOrPlain(
+                    "[yellow]Tu usuario no está asociado a un cliente. Contacta a la administración.[/]",
+                    "Tu usuario no está asociado a un cliente. Contacta a la administración."
+                );
             }
 
             items.Add((

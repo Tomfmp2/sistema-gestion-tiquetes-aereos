@@ -1,5 +1,7 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Flights.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Flights.Application.UseCases;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Services;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -7,6 +9,8 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Flights.UI;
 
 public sealed class FlightConsoleUI : IModuleUI
 {
+    private readonly AppDbContext _ctx;
+    private readonly FlightSeatInventory _inventory;
     private readonly CreateFlightUseCase _create;
     private readonly GetFlightByIdUseCase _getById;
     private readonly GetAllFlightsUseCase _getAll;
@@ -14,6 +18,8 @@ public sealed class FlightConsoleUI : IModuleUI
     private readonly DeleteFlightUseCase _delete;
 
     public FlightConsoleUI(
+        AppDbContext ctx,
+        FlightSeatInventory inventory,
         CreateFlightUseCase create,
         GetFlightByIdUseCase getById,
         GetAllFlightsUseCase getAll,
@@ -21,6 +27,8 @@ public sealed class FlightConsoleUI : IModuleUI
         DeleteFlightUseCase delete
     )
     {
+        _ctx = ctx;
+        _inventory = inventory;
         _create = create;
         _getById = getById;
         _getAll = getAll;
@@ -63,27 +71,35 @@ public sealed class FlightConsoleUI : IModuleUI
             var airlineId = SpectreUi.PromptIntRequiredCancelable("AirlineId", min: 1);
             var routeId = SpectreUi.PromptIntRequiredCancelable("RouteId", min: 1);
             var aircraftId = SpectreUi.PromptIntRequiredCancelable("AircraftId", min: 1);
+            var capacity = await _inventory.GetAircraftCapacityAsync(aircraftId);
+            SpectreUi.MarkupLineOrPlain(
+                $"[grey]Capacidad según las cabinas del avión:[/] {capacity} asientos.",
+                $"Capacidad según las cabinas del avión: {capacity} asientos."
+            );
             var departure = PromptDateTimeRequired("Salida (UTC)", "yyyy-MM-dd HH:mm");
             var eta = PromptDateTimeRequired("Llegada estimada (UTC)", "yyyy-MM-dd HH:mm");
-            var totalCapacity = SpectreUi.PromptIntRequiredCancelable("Capacidad total", min: 1);
-            var availableSeats = SpectreUi.PromptIntRequiredCancelable("Asientos disponibles", min: 0);
             var statusId = SpectreUi.PromptIntRequiredCancelable("FlightStatusId", min: 1);
 
             var now = DateTime.UtcNow;
-            var created = await _create.ExecuteAsync(new CreateFlightRequest(
-                FlightCode: code,
-                AirlineId: airlineId,
-                RouteId: routeId,
-                AircraftId: aircraftId,
-                DepartureDate: departure,
-                EstimatedArrivalDate: eta,
-                TotalCapacity: totalCapacity,
-                AvailableSeats: availableSeats,
-                FlightStatusId: statusId,
-                RescheduledAt: null,
-                CreatedAt: now,
-                UpdatedAt: now
-            ));
+            var created = await _ctx.InTransactionAsync(async () =>
+            {
+                var flight = await _create.ExecuteAsync(new CreateFlightRequest(
+                    FlightCode: code,
+                    AirlineId: airlineId,
+                    RouteId: routeId,
+                    AircraftId: aircraftId,
+                    DepartureDate: departure,
+                    EstimatedArrivalDate: eta,
+                    TotalCapacity: capacity,
+                    AvailableSeats: capacity,
+                    FlightStatusId: statusId,
+                    RescheduledAt: null,
+                    CreatedAt: now,
+                    UpdatedAt: now
+                ));
+                await _inventory.CreateSeatsAsync(flight.Id.Value);
+                return flight;
+            });
 
             SpectreUi.MarkupLineOrPlain(
                 $"[green]Vuelo creado[/] id={created.Id.Value} · [bold]{created.FlightCode.Value}[/]",
@@ -201,14 +217,19 @@ public sealed class FlightConsoleUI : IModuleUI
             );
 
             var id = SpectreUi.PromptIntRequiredCancelable("ID", min: 1);
+            var current = await _getById.ExecuteAsync(id)
+                ?? throw new InvalidOperationException("No existe ese vuelo.");
             var code = SpectreUi.PromptRequiredCancelable("Código de vuelo", "p.ej. AV123");
             var airlineId = SpectreUi.PromptIntRequiredCancelable("AirlineId", min: 1);
             var routeId = SpectreUi.PromptIntRequiredCancelable("RouteId", min: 1);
             var aircraftId = SpectreUi.PromptIntRequiredCancelable("AircraftId", min: 1);
+            var capacity = await _inventory.GetAircraftCapacityAsync(aircraftId);
+            SpectreUi.MarkupLineOrPlain(
+                $"[grey]Capacidad según las cabinas del avión:[/] {capacity} asientos.",
+                $"Capacidad según las cabinas del avión: {capacity} asientos."
+            );
             var departure = PromptDateTimeRequired("Salida (UTC)", "yyyy-MM-dd HH:mm");
             var eta = PromptDateTimeRequired("Llegada estimada (UTC)", "yyyy-MM-dd HH:mm");
-            var totalCapacity = SpectreUi.PromptIntRequiredCancelable("Capacidad total", min: 1);
-            var availableSeats = SpectreUi.PromptIntRequiredCancelable("Asientos disponibles", min: 0);
             var statusId = SpectreUi.PromptIntRequiredCancelable("FlightStatusId", min: 1);
 
             var rescheduledRaw = SpectreUi.PromptOptionalCancelable("Reprogramado en (UTC)", "yyyy-MM-dd HH:mm (opcional)");
@@ -220,22 +241,35 @@ public sealed class FlightConsoleUI : IModuleUI
                 rescheduledAt = parsed;
             }
 
-            var now = DateTime.UtcNow;
-            await _update.ExecuteAsync(new UpdateFlightRequest(
-                Id: id,
-                FlightCode: code,
-                AirlineId: airlineId,
-                RouteId: routeId,
-                AircraftId: aircraftId,
-                DepartureDate: departure,
-                EstimatedArrivalDate: eta,
-                TotalCapacity: totalCapacity,
-                AvailableSeats: availableSeats,
-                FlightStatusId: statusId,
-                RescheduledAt: rescheduledAt,
-                CreatedAt: now,
-                UpdatedAt: now
-            ));
+            await _ctx.InTransactionAsync(async () =>
+            {
+                // Con el vuelo bloqueado nadie reserva a mitad del cambio de avión.
+                await _ctx.LockFlightAsync(id);
+                var changesAircraft = aircraftId != current.AircraftId.Value;
+                if (changesAircraft)
+                    await _inventory.RemoveSeatsAsync(id);
+
+                await _update.ExecuteAsync(new UpdateFlightRequest(
+                    Id: id,
+                    FlightCode: code,
+                    AirlineId: airlineId,
+                    RouteId: routeId,
+                    AircraftId: aircraftId,
+                    DepartureDate: departure,
+                    EstimatedArrivalDate: eta,
+                    TotalCapacity: capacity,
+                    AvailableSeats: capacity,
+                    FlightStatusId: statusId,
+                    RescheduledAt: rescheduledAt,
+                    CreatedAt: current.CreatedAt.Value,
+                    UpdatedAt: DateTime.UtcNow
+                ));
+
+                if (changesAircraft)
+                    await _inventory.CreateSeatsAsync(id);
+                else
+                    await _inventory.RefreshAsync(id);
+            });
 
             SpectreUi.MarkupLineOrPlain("[green]Actualizado.[/]", "Actualizado.");
         }
@@ -261,7 +295,11 @@ public sealed class FlightConsoleUI : IModuleUI
                 "Tip: escriba 0 / c / cancelar para volver."
             );
             var id = SpectreUi.PromptIntRequiredCancelable("ID", min: 1);
-            await _delete.ExecuteAsync(id);
+            await _ctx.InTransactionAsync(async () =>
+            {
+                await _inventory.RemoveSeatsAsync(id);
+                await _delete.ExecuteAsync(id);
+            });
             SpectreUi.MarkupLineOrPlain("[green]Eliminado.[/]", "Eliminado.");
         }
         catch (OperationCanceledException)

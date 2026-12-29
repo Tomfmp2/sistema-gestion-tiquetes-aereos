@@ -1,5 +1,6 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.Application.UseCases;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -7,6 +8,7 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.UI;
 
 public sealed class PaymentConsoleUI : IModuleUI
 {
+    private readonly AppDbContext _ctx;
     private readonly CreatePaymentUseCase _create;
     private readonly GetPaymentByIdUseCase _getById;
     private readonly GetAllPaymentsUseCase _getAll;
@@ -14,6 +16,7 @@ public sealed class PaymentConsoleUI : IModuleUI
     private readonly DeletePaymentUseCase _delete;
 
     public PaymentConsoleUI(
+        AppDbContext ctx,
         CreatePaymentUseCase create,
         GetPaymentByIdUseCase getById,
         GetAllPaymentsUseCase getAll,
@@ -21,6 +24,7 @@ public sealed class PaymentConsoleUI : IModuleUI
         DeletePaymentUseCase delete
     )
     {
+        _ctx = ctx;
         _create = create;
         _getById = getById;
         _getAll = getAll;
@@ -60,8 +64,8 @@ public sealed class PaymentConsoleUI : IModuleUI
             var reservationId = SpectreUi.PromptIntRequiredCancelable("ReservationId", min: 1);
             var amount = PromptDecimalRequired("Monto", "p.ej. 150000.00");
             var paymentDate = PromptDateTimeRequired("Fecha pago (UTC)", "yyyy-MM-dd HH:mm");
-            var paymentStatusId = SpectreUi.PromptIntRequiredCancelable("PaymentStatusId", min: 1);
-            var paymentMethodId = SpectreUi.PromptIntRequiredCancelable("PaymentMethodId", min: 1);
+            var paymentStatusId = await CatalogPrompt.AskIdAsync("Estado del pago", _ctx.PaymentStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
+            var paymentMethodId = await CatalogPrompt.AskIdAsync("Medio de pago", _ctx.PaymentMethods.Select(x => new CatalogOption(x.Id, x.CommercialName)));
 
             var now = DateTime.UtcNow;
             var created = await _create.ExecuteAsync(new CreatePaymentRequest(
@@ -180,8 +184,8 @@ public sealed class PaymentConsoleUI : IModuleUI
             var reservationId = SpectreUi.PromptIntRequiredCancelable("ReservationId", min: 1);
             var amount = PromptDecimalRequired("Monto", "p.ej. 150000.00");
             var paymentDate = PromptDateTimeRequired("Fecha pago (UTC)", "yyyy-MM-dd HH:mm");
-            var paymentStatusId = SpectreUi.PromptIntRequiredCancelable("PaymentStatusId", min: 1);
-            var paymentMethodId = SpectreUi.PromptIntRequiredCancelable("PaymentMethodId", min: 1);
+            var paymentStatusId = await CatalogPrompt.AskIdAsync("Estado del pago", _ctx.PaymentStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
+            var paymentMethodId = await CatalogPrompt.AskIdAsync("Medio de pago", _ctx.PaymentMethods.Select(x => new CatalogOption(x.Id, x.CommercialName)));
             var now = DateTime.UtcNow;
 
             await _update.ExecuteAsync(new UpdatePaymentRequest(
@@ -237,7 +241,7 @@ public sealed class PaymentConsoleUI : IModuleUI
         while (true)
         {
             var raw = SpectreUi.PromptRequiredCancelable(label, help);
-            if (decimal.TryParse(raw, out var value))
+            if (NumberInput.TryParse(raw, out var value))
                 return value;
             SpectreUi.MarkupLineOrPlain("[red]Número inválido.[/]", "Número inválido.");
         }

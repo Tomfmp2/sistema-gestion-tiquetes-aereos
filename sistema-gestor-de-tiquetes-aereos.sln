@@ -4,6 +4,10 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "sistema-gestor-de-tiquetes-aereos", "sistema-gestor-de-tiquetes-aereos.csproj", "{C8C4A858-5DD5-83BD-BAE3-CC607D3833B1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tiquetes.Tests", "tests\Tiquetes.Tests\Tiquetes.Tests.csproj", "{00964776-38D5-4E27-BAB0-3AA3AF4F375A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,9 +18,16 @@ Global
 		{C8C4A858-5DD5-83BD-BAE3-CC607D3833B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C8C4A858-5DD5-83BD-BAE3-CC607D3833B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C8C4A858-5DD5-83BD-BAE3-CC607D3833B1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{00964776-38D5-4E27-BAB0-3AA3AF4F375A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{00964776-38D5-4E27-BAB0-3AA3AF4F375A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{00964776-38D5-4E27-BAB0-3AA3AF4F375A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{00964776-38D5-4E27-BAB0-3AA3AF4F375A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{00964776-38D5-4E27-BAB0-3AA3AF4F375A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AFAB4672-DE39-43D4-B64C-E396914A3DA0}

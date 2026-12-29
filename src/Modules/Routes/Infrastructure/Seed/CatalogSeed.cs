@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Routes.Domain.ValueObject;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Routes.Infrastructure.Data;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Routes.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
@@ -23,7 +24,8 @@ public static class CatalogSeed
                 OriginAirportId = row.OriginAirportId,
                 DestinationAirportId = row.DestinationAirportId,
                 DistanceKm = row.DistanceKm,
-                EstimatedDurationMin = row.EstimatedDurationMin
+                EstimatedDurationMin = row.EstimatedDurationMin,
+                Miles = row.DistanceKm!.Value * RouteMiles.PerKilometer
             });
         }
 

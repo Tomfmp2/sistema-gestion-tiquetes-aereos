@@ -1,5 +1,7 @@
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationStatuses.Domain;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Tickets.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Tickets.Application.UseCases;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -7,6 +9,7 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Tickets.UI;
 
 public sealed class TicketConsoleUI : IModuleUI
 {
+    private readonly AppDbContext _ctx;
     private readonly CreateTicketUseCase _create;
     private readonly GetTicketByIdUseCase _getById;
     private readonly GetAllTicketsUseCase _getAll;
@@ -14,6 +17,7 @@ public sealed class TicketConsoleUI : IModuleUI
     private readonly DeleteTicketUseCase _delete;
 
     public TicketConsoleUI(
+        AppDbContext ctx,
         CreateTicketUseCase create,
         GetTicketByIdUseCase getById,
         GetAllTicketsUseCase getAll,
@@ -21,6 +25,7 @@ public sealed class TicketConsoleUI : IModuleUI
         DeleteTicketUseCase delete
     )
     {
+        _ctx = ctx;
         _create = create;
         _getById = getById;
         _getAll = getAll;
@@ -57,10 +62,21 @@ public sealed class TicketConsoleUI : IModuleUI
                 "Tip: escriba 0 / c / cancelar para salir sin guardar."
             );
 
-            var reservationPassengerId = SpectreUi.PromptIntRequiredCancelable("ReservationPassengerId", min: 1);
+            var reservationPassengerId = await CatalogPrompt.AskIdAsync(
+                "Pasajeros sin tiquete",
+                _ctx.ReservationPassengers
+                    .Where(x => !_ctx.Tickets.Any(t => t.ReservationPassengerId == x.Id))
+                    .Where(x => ReservationStatusIds.HoldingSeats.Contains(x.ReservationFlight!.Reservation!.ReservationStatusId))
+                    .Select(x => new CatalogOption(
+                        x.Id,
+                        x.Passenger!.Person!.FirstName + " " + x.Passenger.Person.LastName
+                            + ", vuelo " + x.ReservationFlight!.Flight!.FlightCode
+                            + ", reservación " + x.ReservationFlight.ReservationId
+                    ))
+            );
             var code = SpectreUi.PromptRequiredCancelable("Código", "p.ej. TKT-ABC123");
             var issueDate = PromptDateTimeRequired("Fecha emisión (UTC)", "yyyy-MM-dd HH:mm");
-            var ticketStatusId = SpectreUi.PromptIntRequiredCancelable("TicketStatusId", min: 1);
+            var ticketStatusId = await CatalogPrompt.AskIdAsync("Estado del tiquete", _ctx.TicketStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
             var now = DateTime.UtcNow;
 
             var created = await _create.ExecuteAsync(new CreateTicketRequest(
@@ -176,7 +192,7 @@ public sealed class TicketConsoleUI : IModuleUI
             var reservationPassengerId = SpectreUi.PromptIntRequiredCancelable("ReservationPassengerId", min: 1);
             var code = SpectreUi.PromptRequiredCancelable("Código", "p.ej. TKT-ABC123");
             var issueDate = PromptDateTimeRequired("Fecha emisión (UTC)", "yyyy-MM-dd HH:mm");
-            var ticketStatusId = SpectreUi.PromptIntRequiredCancelable("TicketStatusId", min: 1);
+            var ticketStatusId = await CatalogPrompt.AskIdAsync("Estado del tiquete", _ctx.TicketStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
             var now = DateTime.UtcNow;
 
             await _update.ExecuteAsync(new UpdateTicketRequest(

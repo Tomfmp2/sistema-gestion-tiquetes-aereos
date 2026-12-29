@@ -1,10 +1,7 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using Spectre.Console;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Clients.Infrastructure.Entity;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.DocumentTypes.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.EmailDomains.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PersonEmails.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PersonPhones.Infrastructure.Entity;
@@ -12,9 +9,11 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.Persons.Infrastructure.Entit
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PhoneCodes.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Sessions.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SystemRoles.Infrastructure.Entity;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Domain.ValueObjet;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Security;
 
 namespace sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -122,7 +121,8 @@ public static class LoginShell
                     continue;
                 }
 
-                if (!VerifyPassword(password, user.PasswordHash ?? string.Empty))
+                var check = PasswordHasher.Check(password, user.PasswordHash ?? string.Empty);
+                if (check == PasswordCheck.Wrong)
                 {
                     SpectreUi.MarkupLineOrPlain(
                         "[red]Usuario/contraseña inválidos.[/]",
@@ -134,10 +134,13 @@ public static class LoginShell
 
                 // Actualizamos LastAccessAt sin usar Attach (evita conflicto de tracking).
                 var utcNow = DateTime.UtcNow;
+                var passwordHash = check == PasswordCheck.CorrectButOutdated
+                    ? PasswordHasher.Hash(password)
+                    : user.PasswordHash;
                 await context.Set<UserEntity>()
                     .Where(u => u.Id == user.Id)
                     .ExecuteUpdateAsync(
-                        s => s.SetProperty(u => u.LastAccessAt, utcNow),
+                        s => s.SetProperty(u => u.LastAccessAt, utcNow).SetProperty(u => u.PasswordHash, passwordHash),
                         cancellationToken
                     );
 
@@ -243,14 +246,21 @@ public static class LoginShell
         Console.WriteLine("1) Iniciar sesión");
         Console.WriteLine("2) Registrarse (nuevo usuario cliente)");
         Console.WriteLine("0) Salir");
-        Console.Write("Elige una opción (número): ");
-        var raw = (Console.ReadLine() ?? string.Empty).Trim();
-        return raw switch
+        while (true)
         {
-            "2" => LoginAction.Register,
-            "0" => LoginAction.Exit,
-            _ => LoginAction.Login
-        };
+            Console.Write("Elige una opción (número): ");
+            switch (SpectreUi.ReadLine().Trim())
+            {
+                case "1":
+                    return LoginAction.Login;
+                case "2":
+                    return LoginAction.Register;
+                case "0":
+                    return LoginAction.Exit;
+            }
+
+            Console.WriteLine("Opción no válida.");
+        }
     }
 
     private static (string Username, string Password) PromptLoginPlain()
@@ -258,9 +268,9 @@ public static class LoginShell
         Console.WriteLine("=== Inicio de sesión ===");
         Console.WriteLine("(Consola sin modo interactivo: la contraseña se verá al escribir.)");
         Console.Write("Usuario: ");
-        var username = Console.ReadLine()?.Trim() ?? "";
+        var username = SpectreUi.ReadLine().Trim();
         Console.Write("Contraseña: ");
-        var password = Console.ReadLine() ?? "";
+        var password = SpectreUi.ReadLine();
         return (username, password);
     }
 
@@ -279,30 +289,6 @@ public static class LoginShell
         session.IsActive = false;
         session.ClosedAt = DateTime.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
-    }
-
-    private static bool VerifyPassword(string password, string storedHash)
-    {
-        if (string.Equals(password, storedHash, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        var sha256Hex = Sha256Hex(password);
-        return string.Equals(sha256Hex, storedHash, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string Sha256Hex(string input)
-    {
-        var bytes = Encoding.UTF8.GetBytes(input);
-        var hash = SHA256.HashData(bytes);
-        var sb = new StringBuilder(hash.Length * 2);
-        foreach (var b in hash)
-        {
-            sb.Append(b.ToString("x2"));
-        }
-
-        return sb.ToString();
     }
 
     private static bool IsTransientConnectionError(Exception ex)
@@ -328,12 +314,12 @@ public static class LoginShell
         SpectreUi.ModuleHeader("Registro", "Crear un usuario (Cliente) desde el login");
 
         var username = SpectreUi.PromptRequiredCancelable("Username", "0/c/cancelar para salir").Trim();
-        var password = SpectreUi.PromptRequiredCancelable("Contraseña", "0/c/cancelar para salir");
+        var password = SpectreUi.PromptNewPassword(UserPasswordHash.MinimumPasswordLength);
 
         var firstName = SpectreUi.PromptRequiredCancelable("Nombre", "0/c/cancelar para salir").Trim();
         var lastName = SpectreUi.PromptRequiredCancelable("Apellido", "0/c/cancelar para salir").Trim();
 
-        var (documentTypeId, documentTypeLabel) = await PromptDocumentTypeAsync(context, cancellationToken);
+        var (documentTypeId, documentTypeLabel) = await DocumentTypePrompt.AskAsync(context, cancellationToken);
         var documentNumber = SpectreUi.PromptRequiredCancelable("Número de documento", "0/c/cancelar para salir").Trim();
 
         SpectreUi.MarkupLineOrPlain(
@@ -379,7 +365,7 @@ public static class LoginShell
             var user = new UserEntity
             {
                 Username = username,
-                PasswordHash = password,
+                PasswordHash = UserPasswordHash.FromPassword(password).Value,
                 PersonId = personId,
                 SystemRoleId = roleId,
                 IsActive = true,
@@ -400,35 +386,6 @@ public static class LoginShell
             $"[green]Usuario creado[/] username=[bold]{username}[/] persona={firstName} {lastName} ({documentTypeLabel} {documentNumber}).",
             $"Usuario creado username={username} persona={firstName} {lastName} ({documentTypeLabel} {documentNumber})."
         );
-    }
-
-    private static async Task<(int DocumentTypeId, string Label)> PromptDocumentTypeAsync(
-        AppDbContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        var types = await context.Set<DocumentTypeEntity>()
-            .AsNoTracking()
-            .OrderBy(t => t.Id)
-            .Select(t => new { t.Id, t.Name, t.Code })
-            .ToListAsync(cancellationToken);
-
-        if (types.Count == 0)
-            throw new InvalidOperationException("No hay tipos de documento (document_types).");
-
-        SpectreUi.ShowTable(
-            "Tipos de documento",
-            ["Código", "Nombre"],
-            types.Select(t => (IReadOnlyList<string>)[t.Code ?? "-", t.Name ?? "-"]).ToList()
-        );
-
-        var code = SpectreUi.PromptRequiredCancelable("Código (p.ej. CC/PAS)", "0/c/cancelar para salir").Trim();
-        var match = types.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase))
-                    ?? types.FirstOrDefault(t => string.Equals(t.Name, code, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
-            throw new InvalidOperationException("Tipo de documento inválido.");
-
-        return (match.Id, $"{match.Code}");
     }
 
     private static async Task<int> EnsurePersonByDocumentAsync(
@@ -485,17 +442,17 @@ public static class LoginShell
             var first = true;
             while (true)
             {
-                var email = SpectreUi.PromptRequiredCancelable(
-                    first ? "Email principal" : "Email adicional",
-                    "ej: nombre@dominio.com (0/c/cancelar para salir)"
-                ).Trim();
-
-                var parts = email.Split('@', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
-                    throw new InvalidOperationException("Email inválido (formato esperado: local@dominio).");
-
-                var local = parts[0];
-                var domain = parts[1].ToLowerInvariant();
+                var (local, domain) = SpectreUi.RetryUntilValid(() =>
+                {
+                    var email = SpectreUi.PromptRequiredCancelable(
+                        first ? "Email principal" : "Email adicional",
+                        "ej: nombre@dominio.com (0/c/cancelar para salir)"
+                    );
+                    var parts = email.Split('@', StringSplitOptions.TrimEntries);
+                    return parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0
+                        ? (parts[0], parts[1].ToLowerInvariant())
+                        : throw new InvalidOperationException("Email inválido (formato esperado: nombre@dominio.com).");
+                });
 
                 var domainId = await EnsureEmailDomainIdAsync(context, domain, cancellationToken);
 
@@ -543,25 +500,17 @@ public static class LoginShell
             var first = true;
             while (true)
             {
-                var codeRaw = SpectreUi.PromptRequiredCancelable(
-                    "Código país",
-                    "escribe Id o el código (ej: +57) (0/c/cancelar para salir)"
-                ).Trim();
-
-                int codeId;
-                if (int.TryParse(codeRaw, out var parsedId))
+                var codeId = SpectreUi.RetryUntilValid(() =>
                 {
-                    codeId = parsedId;
-                }
-                else
-                {
-                    var match = codes.FirstOrDefault(c =>
-                        string.Equals(c.CountryDialCode, codeRaw, StringComparison.OrdinalIgnoreCase));
-                    codeId = match?.Id ?? 0;
-                }
-
-                if (codes.All(c => c.Id != codeId))
-                    throw new InvalidOperationException("Código país inválido.");
+                    var answer = SpectreUi.PromptRequiredCancelable(
+                        "Código país",
+                        "escribe Id o el código (ej: +57) (0/c/cancelar para salir)"
+                    );
+                    // Primero el código: «+57» también se puede leer como el número 57.
+                    return (codes.FirstOrDefault(c => c.CountryDialCode == answer)
+                            ?? codes.FirstOrDefault(c => c.Id.ToString() == answer))?.Id
+                        ?? throw new InvalidOperationException("Código país inválido. Usa un Id o un código de la tabla.");
+                });
 
                 var number = SpectreUi.PromptRequiredCancelable(
                     first ? "Teléfono principal" : "Teléfono adicional",

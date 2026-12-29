@@ -24,13 +24,18 @@ public class DbContextFactory
             throw new InvalidOperationException("No connection string found");
         }
 
+        return Create(ConnectionString);
+    }
+
+    public static AppDbContext Create(string connectionString)
+    {
         // Si la BD está caída, la detección automática puede fallar.
         // En ese caso usamos una versión "razonable" para permitir que la app
         // llegue al login y muestre el error de conexión de forma amigable.
         Version detectedVersion;
         try
         {
-            detectedVersion = MySqlVersionResolver.DetectVersion(ConnectionString);
+            detectedVersion = MySqlVersionResolver.DetectVersion(connectionString);
         }
         catch
         {
@@ -47,7 +52,7 @@ public class DbContextFactory
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseMySql(
-                ConnectionString,
+                connectionString,
                 new MySqlServerVersion(detectedVersion),
                 mySqlOptions =>
                 {

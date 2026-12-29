@@ -10,6 +10,8 @@ public static class CatalogSeed
     /// </summary>
     public static async Task SeedAsync(AppDbContext context)
     {
+        var utcNow = DateTime.UtcNow;
+
         // Geography
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.Continents.Infrastructure.Seed.CatalogSeed.SeedAsync(context);
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.Countries.Infrastructure.Seed.CatalogSeed.SeedAsync(context);
@@ -55,6 +57,8 @@ public static class CatalogSeed
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Infrastructure.Seed.CatalogSeed.SeedAsync(context);
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.Flights.Infrastructure.Seed.CatalogSeed.SeedAsync(context);
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.Seed.CatalogSeed.SeedAsync(context);
+        await sistema_gestor_de_tiquetes_aereos.Src.Modules.Flights.Infrastructure.Seed.UpcomingFlightsSeed.SeedAsync(context, utcNow);
+        await sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.Seed.CatalogSeed.RepairUpcomingFlightsAsync(context, utcNow);
 
         // Billing / payments catalogs
         await sistema_gestor_de_tiquetes_aereos.Src.Modules.InvoiceItemTypes.Infrastructure.Seed.CatalogSeed.SeedAsync(context);

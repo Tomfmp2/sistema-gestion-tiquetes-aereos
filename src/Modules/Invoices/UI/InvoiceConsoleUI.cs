@@ -241,7 +241,7 @@ public sealed class InvoiceConsoleUI : IModuleUI
         while (true)
         {
             var raw = SpectreUi.PromptRequiredCancelable(label, help);
-            if (decimal.TryParse(raw, out var value))
+            if (NumberInput.TryParse(raw, out var value))
                 return value;
             SpectreUi.MarkupLineOrPlain("[red]Número inválido.[/]", "Número inválido.");
         }

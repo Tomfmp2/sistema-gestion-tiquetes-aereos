@@ -1,0 +1,39 @@
+# El programa con su base de datos:  docker compose run --rm app
+# Solo la base, para desarrollar:    docker compose up --detach --wait
+name: tiquetes
+
+services:
+  db:
+    image: mysql:9.7
+    environment:
+      MYSQL_DATABASE: airlinesdb
+      MYSQL_USER: tiquetes
+      MYSQL_PASSWORD: tiquetes
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "127.0.0.1:3317:3306"
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      # Por red: mientras MySQL se prepara por primera vez solo atiende por el socket.
+      test: mysqladmin ping --host=127.0.0.1 --user=tiquetes --password=tiquetes --silent
+      interval: 3s
+      start_period: 60s
+      retries: 20
+
+  app:
+    build: .
+    # Es un programa de consola: se abre con `run`, no se queda corriendo con `up`.
+    profiles: [app]
+    stdin_open: true
+    tty: true
+    environment:
+      MYSQL_CONNECTION: server=db;database=airlinesdb;user=tiquetes;password=tiquetes;
+      # Contraseña del primer ROOT. Vacía: el programa crea una y la muestra una sola vez.
+      ROOT_PASSWORD: ${ROOT_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos:

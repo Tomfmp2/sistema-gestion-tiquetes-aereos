@@ -5,6 +5,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Domain.Agg
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Domain.Enum;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Domain.Repositories;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Clients.Domain.ValueObjet;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.Domain.ValueObjet;
 
@@ -26,57 +27,65 @@ public sealed class MilesTransactionService : IMilesTransactionService
         return await _context.Clients.AnyAsync(c => c.Id == clientId, cancellationToken);
     }
 
-    public async Task AccumulateMilesAsync(int clientId, int reservationId, decimal milesAmount, CancellationToken cancellationToken = default)
+    public async Task AccumulateMilesAsync(int clientId, int? reservationId, decimal milesAmount, CancellationToken cancellationToken = default)
     {
         var transaction = MilesTransaction.CreateAccumulation(
             ClientId.Create(clientId),
-            ReservationId.Create(reservationId),
+            reservationId is { } id ? ReservationId.Create(id) : null,
             milesAmount
         );
 
         await _repository.AddAsync(transaction, cancellationToken);
     }
 
-    public async Task RevertMilesForReservationAsync(int reservationId, CancellationToken cancellationToken = default)
+    public Task RedeemMilesAsync(int clientId, int? reservationId, decimal milesAmount, CancellationToken cancellationToken = default) =>
+        _context.InTransactionAsync(async () =>
+        {
+            // El saldo es la suma de los movimientos: sin bloquear al cliente, dos canjes a la vez
+            // verían el mismo saldo y lo gastarían dos veces.
+            _ = await _context.LockClientAsync(clientId, cancellationToken)
+                ?? throw new InvalidOperationException("Ese cliente no existe.");
+
+            var currentBalance = await GetClientBalanceAsync(clientId, cancellationToken);
+            if (currentBalance < milesAmount)
+            {
+                throw new InvalidOperationException("Saldo de millas insuficiente para redimir.");
+            }
+
+            var transaction = MilesTransaction.CreateRedemption(
+                ClientId.Create(clientId),
+                reservationId is { } id ? ReservationId.Create(id) : null,
+                milesAmount
+            );
+
+            await _repository.AddAsync(transaction, cancellationToken);
+        }, cancellationToken);
+
+    public async Task RevertMilesForReservationAsync(int reservationId, bool returnRedeemed, CancellationToken cancellationToken = default)
     {
-        // Buscar transacciones de acumulación para esta reserva
-        var accumulations = await _context.MilesTransactions
-            .Where(t => t.ReservationId == reservationId && t.TransactionType == TransactionType.Accumulation)
+        // Se anula el neto de cada tipo: repetir la operación no encuentra nada que devolver.
+        var movements = await _context.MilesTransactions
+            .AsNoTracking()
+            .Where(t => t.ReservationId == reservationId)
+            .GroupBy(t => new { t.ClientId, t.TransactionType })
+            .Select(g => new { g.Key.ClientId, g.Key.TransactionType, Net = g.Sum(t => t.Amount) })
             .ToListAsync(cancellationToken);
 
-        foreach (var acc in accumulations)
+        foreach (var movement in movements.Where(m => m.Net != 0m))
         {
-            // Creamos una transacción de "Redención" (negativa) por el mismo monto para anularla
-            var reversal = MilesTransaction.CreateRedemption(
-                ClientId.Create(acc.ClientId),
-                ReservationId.Create(reservationId),
-                acc.Amount // CreateRedemption internamente negará el monto si es positivo, o lo usará tal cual.
+            if (movement.TransactionType == TransactionType.Redemption && !returnRedeemed)
+                continue;
+
+            await _repository.AddAsync(
+                MilesTransaction.CreateReversal(
+                    ClientId.Create(movement.ClientId),
+                    ReservationId.Create(reservationId),
+                    movement.TransactionType,
+                    movement.Net
+                ),
+                cancellationToken
             );
-            
-            // Si el monto de la acumulación es positivo, la redención será negativa.
-            // En este dominio, MilesTransaction.CreateRedemption(..., amount) hace Amount = -amount.
-            
-            await _repository.AddAsync(reversal, cancellationToken);
         }
-    }
-
-    public async Task RedeemMilesAsync(int clientId, int reservationId, decimal milesAmount, CancellationToken cancellationToken = default)
-    {
-        // Bloqueo transaccional o lectura inicial
-        var currentBalance = await GetClientBalanceAsync(clientId, cancellationToken);
-
-        if (currentBalance < milesAmount)
-        {
-            throw new InvalidOperationException("Saldo de millas insuficiente para redimir.");
-        }
-
-        var transaction = MilesTransaction.CreateRedemption(
-            ClientId.Create(clientId),
-            ReservationId.Create(reservationId),
-            milesAmount
-        );
-
-        await _repository.AddAsync(transaction, cancellationToken);
     }
 
     public async Task<decimal> GetClientBalanceAsync(int clientId, CancellationToken cancellationToken = default)
@@ -101,6 +110,7 @@ public sealed class MilesTransactionService : IMilesTransactionService
                 ClientName = $"{g.Key.FirstName} {g.Key.LastName}",
                 TotalAccumulated = g.Sum(t => t.Amount)
             })
+            .Where(c => c.TotalAccumulated > 0)
             .OrderByDescending(c => c.TotalAccumulated)
             .Take(10)
             .ToListAsync(cancellationToken);
@@ -116,8 +126,9 @@ public sealed class MilesTransactionService : IMilesTransactionService
             {
                 ClientId = g.Key.ClientId,
                 ClientName = $"{g.Key.FirstName} {g.Key.LastName}",
-                TotalRedeemed = g.Sum(t => Math.Abs(t.Amount))
+                TotalRedeemed = -g.Sum(t => t.Amount)
             })
+            .Where(c => c.TotalRedeemed > 0)
             .OrderByDescending(c => c.TotalRedeemed)
             .Take(10)
             .ToListAsync(cancellationToken);
@@ -136,6 +147,7 @@ public sealed class MilesTransactionService : IMilesTransactionService
                 AirlineName = g.Key.Name ?? "(sin nombre)",
                 TotalMilesGranted = g.Sum(x => x.Amount)
             })
+            .Where(x => x.TotalMilesGranted > 0)
             .OrderByDescending(x => x.TotalMilesGranted)
             .ToListAsync(cancellationToken);
     }
@@ -157,6 +169,7 @@ public sealed class MilesTransactionService : IMilesTransactionService
                 Destination = g.Key.Destination,
                 TotalMiles = g.Sum(x => x.Amount)
             })
+            .Where(x => x.TotalMiles > 0)
             .OrderByDescending(x => x.TotalMiles)
             .Take(5)
             .ToListAsync(cancellationToken);

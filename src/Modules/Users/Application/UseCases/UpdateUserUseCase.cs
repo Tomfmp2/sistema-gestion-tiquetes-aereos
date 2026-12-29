@@ -36,7 +36,7 @@ public sealed class UpdateUserUseCase : IUpdateUserUseCase
         var x = UserAggregate.Create(
             UserId.Create(request.Id),
             UserUsername.Create(request.Username),
-            UserPasswordHash.Create(request.PasswordHash),
+            request.NewPassword is null ? existing.PasswordHash : UserPasswordHash.FromPassword(request.NewPassword),
             request.PersonId,
             UserSystemRoleId.Create(request.SystemRoleId),
             request.IsActive,

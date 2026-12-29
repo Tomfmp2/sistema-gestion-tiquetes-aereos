@@ -6,6 +6,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.Persons.Infrastructure.Entit
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Security;
 
 namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Infrastructure.Seed;
 
@@ -16,6 +17,9 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.MilesTransactions.Infras
 /// </summary>
 public static class DemoClientsSeed
 {
+    // Cuentas de prueba, publicadas en el README: por eso no siguen el mínimo de las cuentas reales.
+    private const string DemoPassword = "12345";
+
     // ── Datos fijos de los 5 clientes ─────────────────────────────────────────
     private record DemoClient(
         string DocNumber,
@@ -38,39 +42,28 @@ public static class DemoClientsSeed
 
     public static async Task SeedAsync(AppDbContext ctx)
     {
-        // Necesitamos DocumentTypeId=1 (Cédula) y al menos 1 vuelo con status=2 (Programado/activo)
+        // Necesitamos DocumentTypeId=1 (Cédula) y al menos 1 vuelo
         var docTypeId = await ctx.DocumentTypes
             .OrderBy(d => d.Id)
             .Select(d => (int?)d.Id)
             .FirstOrDefaultAsync() ?? 1;
 
-        // Obtenemos el primer vuelo disponible para asociar las reservas demo
-        var flightId = await ctx.Flights
+        // El primer vuelo del catálogo, que ya pasó: las reservas demo son su historial de viajes
+        var flight = await ctx.Flights
             .OrderBy(f => f.Id)
-            .Select(f => (int?)f.Id)
+            .Select(f => new { f.Id, f.DepartureDate })
             .FirstOrDefaultAsync();
 
-        if (flightId is null)
+        if (flight is null)
             return; // Si no hay vuelos aún, no podemos crear reservas con sentido
 
-        // Rol cliente (id más bajo que no sea administrador)
         var clientRoleId = await ctx.SystemRoles
-            .OrderBy(r => r.Id)
-            .Where(r => r.Name != null &&
-                        r.Name.ToLower() != "administrador" &&
-                        r.Name.ToLower() != "admin" &&
-                        r.Name.ToLower() != "root" &&
-                        r.Name.ToLower() != "operaciones")
-            .Select(r => (int?)r.Id)
-            .FirstOrDefaultAsync();
-
-        // Si no existe rol cliente, usamos el primero disponible
-        clientRoleId ??= await ctx.SystemRoles
-            .OrderBy(r => r.Id)
-            .Select(r => (int?)r.Id)
-            .FirstOrDefaultAsync() ?? 1;
+            .Where(r => r.Name == "Cliente")
+            .Select(r => r.Id)
+            .FirstAsync();
 
         var now = DateTime.UtcNow;
+        var bookedAt = flight.DepartureDate.AddDays(-30);
 
         foreach (var demo in Clients)
         {
@@ -102,9 +95,9 @@ public static class DemoClientsSeed
                 ctx.Users.Add(new UserEntity
                 {
                     Username     = demo.Username,
-                    PasswordHash = "12345",
+                    PasswordHash = PasswordHasher.Hash(DemoPassword),
                     PersonId     = person.Id,
-                    SystemRoleId = clientRoleId.Value,
+                    SystemRoleId = clientRoleId,
                     IsActive     = true,
                     CreatedAt    = now,
                     UpdatedAt    = now
@@ -122,21 +115,20 @@ public static class DemoClientsSeed
             }
 
             // ── 4. Reserva confirmada (estado 2) ──────────────────────────────
-            var reservationExists = await ctx.Reservations
-                .AnyAsync(r => r.ClientId == client.Id && r.ReservationStatusId == 2);
+            var reservationExists = await ctx.Reservations.AnyAsync(r => r.ClientId == client.Id);
 
             if (!reservationExists)
             {
                 var reservation = new ReservationEntity
                 {
                     ClientId            = client.Id,
-                    ReservationDate     = now.AddDays(-30),
+                    ReservationDate     = bookedAt,
                     ReservationStatusId = 2,          // Confirmada
                     TotalValue          = 480_000m,
                     OriginalTotalValue  = 480_000m,
                     DiscountPercentage  = 0m,
-                    CreatedAt           = now.AddDays(-30),
-                    UpdatedAt           = now.AddDays(-30)
+                    CreatedAt           = bookedAt,
+                    UpdatedAt           = bookedAt
                 };
                 ctx.Reservations.Add(reservation);
                 await ctx.SaveChangesAsync();
@@ -146,7 +138,7 @@ public static class DemoClientsSeed
                     .Add(new sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationFlights.Infrastructure.Entity.ReservationFlightEntity
                     {
                         ReservationId = reservation.Id,
-                        FlightId      = flightId.Value
+                        FlightId      = flight.Id
                     });
                 await ctx.SaveChangesAsync();
 
@@ -158,7 +150,7 @@ public static class DemoClientsSeed
                     ReservationId   = reservation.Id,
                     Amount          = demo.AccumulatedMiles,
                     TransactionType = TransactionType.Accumulation,
-                    TransactionDate = now.AddDays(-30)
+                    TransactionDate = bookedAt
                 });
 
                 // Si el cliente redimió (saldo actual < acumulado), agregamos la redención
@@ -171,7 +163,7 @@ public static class DemoClientsSeed
                         ReservationId   = reservation.Id,
                         Amount          = -redeemed,
                         TransactionType = TransactionType.Redemption,
-                        TransactionDate = now.AddDays(-15)
+                        TransactionDate = bookedAt.AddDays(15)
                     });
                 }
 

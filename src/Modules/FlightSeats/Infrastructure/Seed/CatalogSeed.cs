@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.Data;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
@@ -29,21 +30,24 @@ public static class CatalogSeed
         }
 
         await context.SaveChangesAsync();
-        await SyncFlightCapacitiesFromSeatsAsync(context);
     }
 
-    private static async Task SyncFlightCapacitiesFromSeatsAsync(AppDbContext context)
+    /// <summary>
+    /// Pone en orden los vuelos por salir: crea los asientos de los que no tienen (así los dejaba la pantalla de
+    /// vuelos) y recalcula los cupos, que antes no contaban las reservaciones sin check-in.
+    /// </summary>
+    public static async Task RepairUpcomingFlightsAsync(AppDbContext context, DateTime utcNow)
     {
-        var flightIds = await context.Flights.AsNoTracking().Select(f => f.Id).ToListAsync();
-        foreach (var fid in flightIds)
-        {
-            var total = await context.FlightSeats.CountAsync(s => s.FlightId == fid);
-            var free = await context.FlightSeats.CountAsync(s => s.FlightId == fid && !s.IsOccupied);
-            var f = await context.Flights.FirstAsync(x => x.Id == fid);
-            f.TotalCapacity = total;
-            f.AvailableSeats = free;
-        }
+        var inventory = new FlightSeatInventory(context);
+        var withoutSeats = await context.Flights
+            .Where(f => f.DepartureDate > utcNow && !context.FlightSeats.Any(s => s.FlightId == f.Id))
+            .Where(f => context.CabinConfiguration.Any(c => c.AircraftId == f.AircraftId))
+            .Select(f => f.Id)
+            .ToListAsync();
 
-        await context.SaveChangesAsync();
+        foreach (var flightId in withoutSeats)
+            await inventory.CreateSeatsAsync(flightId);
+
+        await inventory.RefreshUpcomingAsync(utcNow);
     }
 }

@@ -29,9 +29,11 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.CabinConfiguration.UI;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.CabinTypes.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.CabinTypes.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.CabinTypes.UI;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.UI;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.UI;
@@ -45,6 +47,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Application.Serv
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.UI;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.UI;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightStatuses.Application.UseCases;
@@ -62,15 +65,10 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.Seasons.UI;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SeatLocationTypes.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SeatLocationTypes.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.SeatLocationTypes.UI;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.UI;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationFlights.Application.UseCases;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationFlights.Infrastructure.repository;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationPassengers.Application.UseCases;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationPassengers.Infrastructure.repository;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.Passengers.Application.UseCases;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.Passengers.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Payments.UI;
@@ -102,23 +100,8 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
 public static class ModuleUiFactory
 {
-    public static AgentReservationsConsoleUI CreateAgentReservationsUi(AppDbContext ctx)
-    {
-        var repo = new ReservationRepository(ctx);
-        var rfRepo = new ReservationFlightRepository(ctx);
-        var rpRepo = new ReservationPassengerRepository(ctx);
-        var passengerRepo = new PassengerRepository(ctx);
-        return new AgentReservationsConsoleUI(
-            ctx,
-            new CreateReservationUseCase(repo),
-            new GetAllReservationsUseCase(repo),
-            new GetReservationByIdUseCase(repo),
-            new UpdateReservationUseCase(repo),
-            new CreateReservationFlightUseCase(rfRepo),
-            new CreateReservationPassengerUseCase(rpRepo),
-            new CreatePassengerUseCase(passengerRepo)
-        );
-    }
+    public static AgentReservationsConsoleUI CreateAgentReservationsUi(AppDbContext ctx) =>
+        new(ctx, CreateBookingService(ctx), clientId => CreateClientReservationsUi(ctx, clientId));
 
     public static AirlineConsoleUI CreateAirlineUi(AppDbContext ctx)
     {
@@ -162,6 +145,8 @@ public static class ModuleUiFactory
     {
         var repo = new FlightRepository(ctx);
         return new FlightConsoleUI(
+            ctx,
+            new FlightSeatInventory(ctx),
             new CreateFlightUseCase(repo),
             new GetFlightByIdUseCase(repo),
             new GetAllFlightsUseCase(repo),
@@ -174,6 +159,7 @@ public static class ModuleUiFactory
     {
         var repo = new FareRepository(ctx);
         return new FareConsoleUI(
+            ctx,
             new CreateFareUseCase(repo),
             new GetFareByIdUseCase(repo),
             new GetAllFaresUseCase(repo),
@@ -186,6 +172,7 @@ public static class ModuleUiFactory
     {
         var repo = new PaymentRepository(ctx);
         return new PaymentConsoleUI(
+            ctx,
             new CreatePaymentUseCase(repo),
             new GetPaymentByIdUseCase(repo),
             new GetAllPaymentsUseCase(repo),
@@ -198,6 +185,7 @@ public static class ModuleUiFactory
     {
         var repo = new TicketRepository(ctx);
         return new TicketConsoleUI(
+            ctx,
             new CreateTicketUseCase(repo),
             new GetTicketByIdUseCase(repo),
             new GetAllTicketsUseCase(repo),
@@ -210,6 +198,7 @@ public static class ModuleUiFactory
     {
         var repo = new CheckinRepository(ctx);
         return new CheckinConsoleUI(
+            ctx,
             new CreateCheckinUseCase(repo),
             new GetCheckinByIdUseCase(repo),
             new GetAllCheckinsUseCase(repo),
@@ -310,7 +299,7 @@ public static class ModuleUiFactory
     }
 
     public static FlightSeatConsoleUI CreateFlightSeatUi(AppDbContext ctx) =>
-        new(new FlightSeatRepository(ctx));
+        new(new FlightSeatRepository(ctx), new FlightSeatInventory(ctx));
 
     public static FlightAssignmentConsoleUI CreateFlightAssignmentUi(AppDbContext ctx)
     {
@@ -421,45 +410,20 @@ public static class ModuleUiFactory
         );
     }
 
-    public static MyReservationsConsoleUI CreateMyReservationsUi(AppDbContext ctx, AuthContext auth)
-    {
-        var repo = new ReservationRepository(ctx);
-        return new MyReservationsConsoleUI(
-            auth,
+    public static ClientReservationsConsoleUI CreateClientReservationsUi(AppDbContext ctx, int clientId) =>
+        new(
+            clientId,
             ctx,
-            new GetReservationsByClientIdUseCase(repo),
-            new CreateReservationUseCase(repo)
+            new GetReservationsByClientIdUseCase(new ReservationRepository(ctx)),
+            CreateBookingService(ctx),
+            new SelfCheckinService(ctx, TimeProvider.System)
         );
-    }
 
-    public static CreateMyReservationConsoleUI CreateCreateMyReservationUi(AppDbContext ctx, AuthContext auth)
-    {
-        var repo = new ReservationRepository(ctx);
-        return new CreateMyReservationConsoleUI(auth, new CreateReservationUseCase(repo));
-    }
+    private static BookingService CreateBookingService(AppDbContext ctx) =>
+        new(ctx, CreateMilesService(ctx), new FlightSeatInventory(ctx), new FareCatalog(ctx), TimeProvider.System);
 
-    public static ClientReservationsConsoleUI CreateClientReservationsUi(AppDbContext ctx, AuthContext auth)
-    {
-        var repo = new ReservationRepository(ctx);
-        var rfRepo = new ReservationFlightRepository(ctx);
-        var rpRepo = new ReservationPassengerRepository(ctx);
-        var passengerRepo = new PassengerRepository(ctx);
-        var milesRepo = new MilesTransactionRepository(ctx);
-        var milesService = new MilesTransactionService(milesRepo, ctx);
-        return new ClientReservationsConsoleUI(
-            auth,
-            ctx,
-            new CreateReservationUseCase(repo),
-            new GetReservationsByClientIdUseCase(repo),
-            new GetReservationByIdUseCase(repo),
-            new UpdateReservationUseCase(repo),
-            new DeleteReservationUseCase(repo),
-            new CreateReservationFlightUseCase(rfRepo),
-            new CreateReservationPassengerUseCase(rpRepo),
-            new CreatePassengerUseCase(passengerRepo),
-            milesService
-        );
-    }
+    private static MilesTransactionService CreateMilesService(AppDbContext ctx) =>
+        new(new MilesTransactionRepository(ctx), ctx);
 
     public static UserConsoleUI CreateUserUi(AppDbContext ctx)
     {
@@ -474,17 +438,8 @@ public static class ModuleUiFactory
         return new UserConsoleUI(ctx, service);
     }
 
-    public static MilesTransactionConsoleUI CreateMilesTransactionUi(AppDbContext ctx, AuthContext? auth = null)
-    {
-        var repo = new MilesTransactionRepository(ctx);
-        var service = new MilesTransactionService(repo, ctx);
-        Func<decimal, decimal, Task>? reserveWithDiscount = null;
-        if (auth != null && auth.ClientId.HasValue)
-        {
-            // Crear la UI de reservas con soporte de descuento
-            var clientReservationsUi = CreateClientReservationsUi(ctx, auth);
-            reserveWithDiscount = (discountPct, miles) => clientReservationsUi.CreateWithDiscountAsync(discountPct, miles);
-        }
-        return new MilesTransactionConsoleUI(service, auth, reserveWithDiscount);
-    }
+    public static MilesTransactionConsoleUI CreateMilesAdministrationUi(AppDbContext ctx) => new(CreateMilesService(ctx));
+
+    public static MilesTransactionConsoleUI CreateClientMilesUi(AppDbContext ctx, int clientId) =>
+        new(CreateMilesService(ctx), clientId, CreateClientReservationsUi(ctx, clientId).CreateAsync);
 }
