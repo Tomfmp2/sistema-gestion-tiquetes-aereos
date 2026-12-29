@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using Spectre.Console;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Clients.Infrastructure.Entity;
-using sistema_gestor_de_tiquetes_aereos.Src.Modules.DocumentTypes.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.EmailDomains.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PersonEmails.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.PersonPhones.Infrastructure.Entity;
@@ -313,7 +312,7 @@ public static class LoginShell
         var firstName = SpectreUi.PromptRequiredCancelable("Nombre", "0/c/cancelar para salir").Trim();
         var lastName = SpectreUi.PromptRequiredCancelable("Apellido", "0/c/cancelar para salir").Trim();
 
-        var (documentTypeId, documentTypeLabel) = await PromptDocumentTypeAsync(context, cancellationToken);
+        var (documentTypeId, documentTypeLabel) = await DocumentTypePrompt.AskAsync(context, cancellationToken);
         var documentNumber = SpectreUi.PromptRequiredCancelable("Número de documento", "0/c/cancelar para salir").Trim();
 
         SpectreUi.MarkupLineOrPlain(
@@ -382,35 +381,6 @@ public static class LoginShell
         );
     }
 
-    private static async Task<(int DocumentTypeId, string Label)> PromptDocumentTypeAsync(
-        AppDbContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        var types = await context.Set<DocumentTypeEntity>()
-            .AsNoTracking()
-            .OrderBy(t => t.Id)
-            .Select(t => new { t.Id, t.Name, t.Code })
-            .ToListAsync(cancellationToken);
-
-        if (types.Count == 0)
-            throw new InvalidOperationException("No hay tipos de documento (document_types).");
-
-        SpectreUi.ShowTable(
-            "Tipos de documento",
-            ["Código", "Nombre"],
-            types.Select(t => (IReadOnlyList<string>)[t.Code ?? "-", t.Name ?? "-"]).ToList()
-        );
-
-        var code = SpectreUi.PromptRequiredCancelable("Código (p.ej. CC/PAS)", "0/c/cancelar para salir").Trim();
-        var match = types.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase))
-                    ?? types.FirstOrDefault(t => string.Equals(t.Name, code, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
-            throw new InvalidOperationException("Tipo de documento inválido.");
-
-        return (match.Id, $"{match.Code}");
-    }
-
     private static async Task<int> EnsurePersonByDocumentAsync(
         AppDbContext context,
         int documentTypeId,
@@ -465,17 +435,17 @@ public static class LoginShell
             var first = true;
             while (true)
             {
-                var email = SpectreUi.PromptRequiredCancelable(
-                    first ? "Email principal" : "Email adicional",
-                    "ej: nombre@dominio.com (0/c/cancelar para salir)"
-                ).Trim();
-
-                var parts = email.Split('@', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
-                    throw new InvalidOperationException("Email inválido (formato esperado: local@dominio).");
-
-                var local = parts[0];
-                var domain = parts[1].ToLowerInvariant();
+                var (local, domain) = SpectreUi.RetryUntilValid(() =>
+                {
+                    var email = SpectreUi.PromptRequiredCancelable(
+                        first ? "Email principal" : "Email adicional",
+                        "ej: nombre@dominio.com (0/c/cancelar para salir)"
+                    );
+                    var parts = email.Split('@', StringSplitOptions.TrimEntries);
+                    return parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0
+                        ? (parts[0], parts[1].ToLowerInvariant())
+                        : throw new InvalidOperationException("Email inválido (formato esperado: nombre@dominio.com).");
+                });
 
                 var domainId = await EnsureEmailDomainIdAsync(context, domain, cancellationToken);
 
@@ -523,25 +493,17 @@ public static class LoginShell
             var first = true;
             while (true)
             {
-                var codeRaw = SpectreUi.PromptRequiredCancelable(
-                    "Código país",
-                    "escribe Id o el código (ej: +57) (0/c/cancelar para salir)"
-                ).Trim();
-
-                int codeId;
-                if (int.TryParse(codeRaw, out var parsedId))
+                var codeId = SpectreUi.RetryUntilValid(() =>
                 {
-                    codeId = parsedId;
-                }
-                else
-                {
-                    var match = codes.FirstOrDefault(c =>
-                        string.Equals(c.CountryDialCode, codeRaw, StringComparison.OrdinalIgnoreCase));
-                    codeId = match?.Id ?? 0;
-                }
-
-                if (codes.All(c => c.Id != codeId))
-                    throw new InvalidOperationException("Código país inválido.");
+                    var answer = SpectreUi.PromptRequiredCancelable(
+                        "Código país",
+                        "escribe Id o el código (ej: +57) (0/c/cancelar para salir)"
+                    );
+                    // Primero el código: «+57» también se puede leer como el número 57.
+                    return (codes.FirstOrDefault(c => c.CountryDialCode == answer)
+                            ?? codes.FirstOrDefault(c => c.Id.ToString() == answer))?.Id
+                        ?? throw new InvalidOperationException("Código país inválido. Usa un Id o un código de la tabla.");
+                });
 
                 var number = SpectreUi.PromptRequiredCancelable(
                     first ? "Teléfono principal" : "Teléfono adicional",
