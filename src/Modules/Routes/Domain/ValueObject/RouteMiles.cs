@@ -4,6 +4,9 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Routes.Domain.ValueObjec
 
 public sealed class RouteMiles
 {
+    /// <summary>Millas que se sugieren por kilómetro: una escala que permite llegar a los descuentos con pocos vuelos.</summary>
+    public const decimal PerKilometer = 10m;
+
     public decimal Value { get; }
 
     private RouteMiles(decimal value)
