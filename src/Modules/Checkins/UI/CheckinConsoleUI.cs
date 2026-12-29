@@ -1,5 +1,6 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.Application.UseCases;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -7,6 +8,7 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Checkins.UI;
 
 public sealed class CheckinConsoleUI : IModuleUI
 {
+    private readonly AppDbContext _ctx;
     private readonly CreateCheckinUseCase _create;
     private readonly GetCheckinByIdUseCase _getById;
     private readonly GetAllCheckinsUseCase _getAll;
@@ -14,6 +16,7 @@ public sealed class CheckinConsoleUI : IModuleUI
     private readonly DeleteCheckinUseCase _delete;
 
     public CheckinConsoleUI(
+        AppDbContext ctx,
         CreateCheckinUseCase create,
         GetCheckinByIdUseCase getById,
         GetAllCheckinsUseCase getAll,
@@ -21,6 +24,7 @@ public sealed class CheckinConsoleUI : IModuleUI
         DeleteCheckinUseCase delete
     )
     {
+        _ctx = ctx;
         _create = create;
         _getById = getById;
         _getAll = getAll;
@@ -58,10 +62,10 @@ public sealed class CheckinConsoleUI : IModuleUI
             );
 
             var ticketId = SpectreUi.PromptIntRequiredCancelable("TicketId", min: 1);
-            var staffId = SpectreUi.PromptIntRequiredCancelable("StaffId", min: 1);
+            var staffId = await CatalogPrompt.AskIdAsync("Quién atiende", _ctx.Staff.Select(x => new CatalogOption(x.Id, x.Person!.FirstName + " " + x.Person.LastName)));
             var flightSeatId = SpectreUi.PromptIntRequiredCancelable("FlightSeatId", min: 1);
             var checkinDate = PromptDateTimeRequired("Fecha check-in (UTC)", "yyyy-MM-dd HH:mm");
-            var checkinStatusId = SpectreUi.PromptIntRequiredCancelable("CheckinStatusId", min: 1);
+            var checkinStatusId = await CatalogPrompt.AskIdAsync("Estado del check-in", _ctx.CheckinStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
             var bp = SpectreUi.PromptRequiredCancelable("BoardingPassNumber", "p.ej. BP-123-12A");
             var hasBaggage = SpectreUi.PromptBool("¿Tiene equipaje chequeado?", defaultValue: false);
             decimal? baggageKg = null;
@@ -187,10 +191,10 @@ public sealed class CheckinConsoleUI : IModuleUI
 
             var id = SpectreUi.PromptIntRequiredCancelable("ID", min: 1);
             var ticketId = SpectreUi.PromptIntRequiredCancelable("TicketId", min: 1);
-            var staffId = SpectreUi.PromptIntRequiredCancelable("StaffId", min: 1);
+            var staffId = await CatalogPrompt.AskIdAsync("Quién atiende", _ctx.Staff.Select(x => new CatalogOption(x.Id, x.Person!.FirstName + " " + x.Person.LastName)));
             var flightSeatId = SpectreUi.PromptIntRequiredCancelable("FlightSeatId", min: 1);
             var checkinDate = PromptDateTimeRequired("Fecha check-in (UTC)", "yyyy-MM-dd HH:mm");
-            var checkinStatusId = SpectreUi.PromptIntRequiredCancelable("CheckinStatusId", min: 1);
+            var checkinStatusId = await CatalogPrompt.AskIdAsync("Estado del check-in", _ctx.CheckinStatuses.Select(x => new CatalogOption(x.Id, x.Name)));
             var bp = SpectreUi.PromptRequiredCancelable("BoardingPassNumber", "p.ej. BP-123-12A");
             var hasBaggage = SpectreUi.PromptBool("¿Tiene equipaje chequeado?", defaultValue: false);
             decimal? baggageKg = null;

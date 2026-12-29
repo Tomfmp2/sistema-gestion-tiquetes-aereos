@@ -1,5 +1,6 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Application.Dtos;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.Application.UseCases;
+using sistema_gestor_de_tiquetes_aereos.Src.Shared.Context;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 
@@ -7,6 +8,7 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Fares.UI;
 
 public sealed class FareConsoleUI : IModuleUI
 {
+    private readonly AppDbContext _ctx;
     private readonly CreateFareUseCase _create;
     private readonly GetFareByIdUseCase _getById;
     private readonly GetAllFaresUseCase _getAll;
@@ -14,6 +16,7 @@ public sealed class FareConsoleUI : IModuleUI
     private readonly DeleteFareUseCase _delete;
 
     public FareConsoleUI(
+        AppDbContext ctx,
         CreateFareUseCase create,
         GetFareByIdUseCase getById,
         GetAllFaresUseCase getAll,
@@ -21,6 +24,7 @@ public sealed class FareConsoleUI : IModuleUI
         DeleteFareUseCase delete
     )
     {
+        _ctx = ctx;
         _create = create;
         _getById = getById;
         _getAll = getAll;
@@ -58,8 +62,8 @@ public sealed class FareConsoleUI : IModuleUI
             );
 
             var routeId = SpectreUi.PromptIntRequiredCancelable("RouteId", min: 1);
-            var cabinTypeId = SpectreUi.PromptIntRequiredCancelable("CabinTypeId", min: 1);
-            var passengerTypeId = SpectreUi.PromptIntRequiredCancelable("PassengerTypeId", min: 1);
+            var cabinTypeId = await CatalogPrompt.AskIdAsync("Cabina", _ctx.CabinTypes.Select(x => new CatalogOption(x.Id, x.Name)));
+            var passengerTypeId = await CatalogPrompt.AskIdAsync("Tipo de pasajero", _ctx.PassengerTypes.Select(x => new CatalogOption(x.Id, x.Name)));
             var seasonId = SpectreUi.PromptIntRequiredCancelable("SeasonId", min: 1);
             var basePrice = PromptDecimalRequired("Precio base", "p.ej. 250000.00");
             var validFrom = PromptDateTimeOptional("Válida desde", "yyyy-MM-dd HH:mm (opcional)");
@@ -182,8 +186,8 @@ public sealed class FareConsoleUI : IModuleUI
 
             var id = SpectreUi.PromptIntRequiredCancelable("ID", min: 1);
             var routeId = SpectreUi.PromptIntRequiredCancelable("RouteId", min: 1);
-            var cabinTypeId = SpectreUi.PromptIntRequiredCancelable("CabinTypeId", min: 1);
-            var passengerTypeId = SpectreUi.PromptIntRequiredCancelable("PassengerTypeId", min: 1);
+            var cabinTypeId = await CatalogPrompt.AskIdAsync("Cabina", _ctx.CabinTypes.Select(x => new CatalogOption(x.Id, x.Name)));
+            var passengerTypeId = await CatalogPrompt.AskIdAsync("Tipo de pasajero", _ctx.PassengerTypes.Select(x => new CatalogOption(x.Id, x.Name)));
             var seasonId = SpectreUi.PromptIntRequiredCancelable("SeasonId", min: 1);
             var basePrice = PromptDecimalRequired("Precio base", "p.ej. 250000.00");
             var validFrom = PromptDateTimeOptional("Válida desde", "yyyy-MM-dd HH:mm (opcional)");

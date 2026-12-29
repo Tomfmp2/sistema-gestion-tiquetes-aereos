@@ -159,6 +159,7 @@ public static class ModuleUiFactory
     {
         var repo = new FareRepository(ctx);
         return new FareConsoleUI(
+            ctx,
             new CreateFareUseCase(repo),
             new GetFareByIdUseCase(repo),
             new GetAllFaresUseCase(repo),
@@ -171,6 +172,7 @@ public static class ModuleUiFactory
     {
         var repo = new PaymentRepository(ctx);
         return new PaymentConsoleUI(
+            ctx,
             new CreatePaymentUseCase(repo),
             new GetPaymentByIdUseCase(repo),
             new GetAllPaymentsUseCase(repo),
@@ -183,6 +185,7 @@ public static class ModuleUiFactory
     {
         var repo = new TicketRepository(ctx);
         return new TicketConsoleUI(
+            ctx,
             new CreateTicketUseCase(repo),
             new GetTicketByIdUseCase(repo),
             new GetAllTicketsUseCase(repo),
@@ -195,6 +198,7 @@ public static class ModuleUiFactory
     {
         var repo = new CheckinRepository(ctx);
         return new CheckinConsoleUI(
+            ctx,
             new CreateCheckinUseCase(repo),
             new GetCheckinByIdUseCase(repo),
             new GetAllCheckinsUseCase(repo),
