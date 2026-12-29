@@ -43,7 +43,7 @@ public sealed class MilesTransaction
         );
     }
 
-    public static MilesTransaction CreateRedemption(ClientId clientId, ReservationId reservationId, decimal amount)
+    public static MilesTransaction CreateRedemption(ClientId clientId, ReservationId? reservationId, decimal amount)
     {
         if (amount <= 0) throw new ArgumentException("Amount must be positive for redemption.");
 
@@ -53,6 +53,28 @@ public sealed class MilesTransaction
             reservationId,
             -amount, // Redemption is stored as a negative value
             TransactionType.Redemption,
+            DateTime.UtcNow
+        );
+    }
+
+    /// <summary>
+    /// Anula un movimiento con otro del mismo tipo y signo contrario: el libro no se borra y los reportes
+    /// por tipo quedan en lo que de verdad se ganó o se canjeó.
+    /// </summary>
+    public static MilesTransaction CreateReversal(
+        ClientId clientId,
+        ReservationId reservationId,
+        TransactionType reversedType,
+        decimal reversedAmount)
+    {
+        if (reversedAmount == 0) throw new ArgumentException("There is nothing to reverse.");
+
+        return new MilesTransaction(
+            0,
+            clientId,
+            reservationId,
+            -reversedAmount,
+            reversedType,
             DateTime.UtcNow
         );
     }

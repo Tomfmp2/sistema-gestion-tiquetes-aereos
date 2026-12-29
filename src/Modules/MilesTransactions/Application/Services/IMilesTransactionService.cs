@@ -8,9 +8,13 @@ public interface IMilesTransactionService
     Task<bool> ClientExistsAsync(int clientId, CancellationToken cancellationToken = default);
 
     // Acciones Transaccionales
-    Task AccumulateMilesAsync(int clientId, int reservationId, decimal milesAmount, CancellationToken cancellationToken = default);
-    Task RevertMilesForReservationAsync(int reservationId, CancellationToken cancellationToken = default);
-    Task RedeemMilesAsync(int clientId, int reservationId, decimal milesAmount, CancellationToken cancellationToken = default);
+    Task AccumulateMilesAsync(int clientId, int? reservationId, decimal milesAmount, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Quita las millas que ganó la reservación. Las canjeadas solo vuelven si <paramref name="returnRedeemed"/>:
+    /// quien cancela las recupera, quien no se presenta al vuelo las pierde junto con el tiquete.
+    /// </summary>
+    Task RevertMilesForReservationAsync(int reservationId, bool returnRedeemed, CancellationToken cancellationToken = default);
+    Task RedeemMilesAsync(int clientId, int? reservationId, decimal milesAmount, CancellationToken cancellationToken = default);
     Task<decimal> GetClientBalanceAsync(int clientId, CancellationToken cancellationToken = default);
 
     // Reportes Analíticos (LINQ)

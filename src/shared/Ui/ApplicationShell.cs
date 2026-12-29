@@ -173,7 +173,7 @@ public static class ApplicationShell
             {
                 items.Add((
                     "Reservaciones",
-                    () => ModuleUiFactory.CreateClientReservationsUi(context, auth).RunAsync().GetAwaiter().GetResult()
+                    () => ModuleUiFactory.CreateClientReservationsUi(context, auth.ClientId).RunAsync().GetAwaiter().GetResult()
                 ));
                 items.Add((
                     "Mis Millas (Fidelización)",
