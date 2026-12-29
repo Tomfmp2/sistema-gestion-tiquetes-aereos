@@ -1,3 +1,4 @@
+using System.Globalization;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,9 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.Users.Infrastructure.Entity;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.ReservationStatuses.Infrastructure.Data;
 using ContinentCatalogSeed = sistema_gestor_de_tiquetes_aereos.Src.Modules.Continents.Infrastructure.Seed.CatalogSeed;
 using CountryCatalogSeed = sistema_gestor_de_tiquetes_aereos.Src.Modules.Countries.Infrastructure.Seed.CatalogSeed;
+
+// Los importes se ven igual en cualquier equipo: 180.000,00.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("es-CO");
 
 try
 {

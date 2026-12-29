@@ -69,7 +69,7 @@ public class AircraftModelUI : IModuleUI
             MaxTakeoffWeightKg? maxTakeoffWeightKg = null;
             if (!string.IsNullOrWhiteSpace(maxTakeoffWeightInput))
             {
-                var maxTakeoffWeightValue = decimal.Parse(maxTakeoffWeightInput);
+                var maxTakeoffWeightValue = NumberInput.Parse(maxTakeoffWeightInput);
                 maxTakeoffWeightKg = MaxTakeoffWeightKg.Create(maxTakeoffWeightValue);
             }
 
@@ -77,7 +77,7 @@ public class AircraftModelUI : IModuleUI
             FuelConsumptionKgH? fuelConsumptionKgH = null;
             if (!string.IsNullOrWhiteSpace(fuelConsumptionInput))
             {
-                var fuelConsumptionValue = decimal.Parse(fuelConsumptionInput);
+                var fuelConsumptionValue = NumberInput.Parse(fuelConsumptionInput);
                 fuelConsumptionKgH = FuelConsumptionKgH.Create(fuelConsumptionValue);
             }
 
@@ -223,7 +223,7 @@ public class AircraftModelUI : IModuleUI
             MaxTakeoffWeightKg? maxTakeoffWeightKg = null;
             if (!string.IsNullOrWhiteSpace(maxTakeoffWeightInput))
             {
-                var maxTakeoffWeightValue = decimal.Parse(maxTakeoffWeightInput);
+                var maxTakeoffWeightValue = NumberInput.Parse(maxTakeoffWeightInput);
                 maxTakeoffWeightKg = MaxTakeoffWeightKg.Create(maxTakeoffWeightValue);
             }
 
@@ -231,7 +231,7 @@ public class AircraftModelUI : IModuleUI
             FuelConsumptionKgH? fuelConsumptionKgH = null;
             if (!string.IsNullOrWhiteSpace(fuelConsumptionInput))
             {
-                var fuelConsumptionValue = decimal.Parse(fuelConsumptionInput);
+                var fuelConsumptionValue = NumberInput.Parse(fuelConsumptionInput);
                 fuelConsumptionKgH = FuelConsumptionKgH.Create(fuelConsumptionValue);
             }
 

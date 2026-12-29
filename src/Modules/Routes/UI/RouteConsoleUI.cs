@@ -63,7 +63,7 @@ public class RouteConsoleUI : IModuleUI
             // Sugerir millas: Distancia * 10 para que sea una escala "real" pero alcanzable en el examen
             var suggestedMiles = dist.HasValue ? (dist.Value * 10m).ToString() : "5000";
             var milesRaw = SpectreUi.PromptOptionalCancelable("Millas por ticket", $"sugerido: {suggestedMiles}");
-            var miles = decimal.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
+            var miles = NumberInput.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
             
             await _createUseCase.ExecuteAsync(
                 OriginAirportId.Create(origin),
@@ -190,7 +190,7 @@ public class RouteConsoleUI : IModuleUI
             
             var suggestedMiles = dist.HasValue ? (dist.Value * 10m).ToString() : "5000";
             var milesRaw = SpectreUi.PromptOptionalCancelable("Millas por ticket", $"sugerido: {suggestedMiles}");
-            var miles = decimal.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
+            var miles = NumberInput.Parse(string.IsNullOrWhiteSpace(milesRaw) ? suggestedMiles : milesRaw);
             
             await _updateUseCase.ExecuteAsync(
                 RouteId.Create(id),

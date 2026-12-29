@@ -54,8 +54,8 @@ public sealed class BaggageConsoleUI : IModuleUI
             SpectreUi.ModuleHeader("Equipaje", "Crear");
             var checkinId = SpectreUi.PromptIntRequiredCancelable("ID check-in", "0/c/cancelar para salir", min: 1);
             var baggageTypeId = SpectreUi.PromptIntRequiredCancelable("ID tipo de equipaje", "0/c/cancelar para salir", min: 1);
-            var weight = decimal.Parse(SpectreUi.PromptRequiredCancelable("Peso (kg)", "0/c/cancelar para salir"));
-            var price = decimal.Parse(SpectreUi.PromptRequiredCancelable("Precio cobrado", "0/c/cancelar para salir"));
+            var weight = NumberInput.Parse(SpectreUi.PromptRequiredCancelable("Peso (kg)", "0/c/cancelar para salir"));
+            var price = NumberInput.Parse(SpectreUi.PromptRequiredCancelable("Precio cobrado", "0/c/cancelar para salir"));
 
             await _createUseCase.ExecuteAsync(checkinId, baggageTypeId, weight, price);
             SpectreUi.MarkupLineOrPlain("[green]Equipaje registrado correctamente.[/]", "Equipaje registrado correctamente.");
@@ -162,10 +162,10 @@ public sealed class BaggageConsoleUI : IModuleUI
             int? baggageTypeId = string.IsNullOrWhiteSpace(baggageTypeIdRaw) ? null : int.Parse(baggageTypeIdRaw);
 
             var weightRaw = SpectreUi.PromptOptionalCancelable("Nuevo peso (kg)", "Enter=omitir");
-            decimal? weight = string.IsNullOrWhiteSpace(weightRaw) ? null : decimal.Parse(weightRaw);
+            decimal? weight = string.IsNullOrWhiteSpace(weightRaw) ? null : NumberInput.Parse(weightRaw);
 
             var priceRaw = SpectreUi.PromptOptionalCancelable("Nuevo precio cobrado", "Enter=omitir");
-            decimal? price = string.IsNullOrWhiteSpace(priceRaw) ? null : decimal.Parse(priceRaw);
+            decimal? price = string.IsNullOrWhiteSpace(priceRaw) ? null : NumberInput.Parse(priceRaw);
 
             await _updateUseCase.ExecuteAsync(id, baggageTypeId, weight, price);
             SpectreUi.MarkupLineOrPlain("[green]Equipaje actualizado correctamente.[/]", "Equipaje actualizado correctamente.");

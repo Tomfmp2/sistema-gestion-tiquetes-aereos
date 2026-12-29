@@ -53,8 +53,8 @@ public class BaggageTypeConsoleUI : IModuleUI
         {
             SpectreUi.ModuleHeader("Tipos de equipaje", "Crear");
             var name = SpectreUi.PromptRequiredCancelable("Nombre", "0/c/cancelar para salir");
-            var maxWeight = decimal.Parse(SpectreUi.PromptRequiredCancelable("Peso máximo (kg)", "0/c/cancelar para salir"));
-            var basePrice = decimal.Parse(SpectreUi.PromptRequiredCancelable("Precio base", "0/c/cancelar para salir"));
+            var maxWeight = NumberInput.Parse(SpectreUi.PromptRequiredCancelable("Peso máximo (kg)", "0/c/cancelar para salir"));
+            var basePrice = NumberInput.Parse(SpectreUi.PromptRequiredCancelable("Precio base", "0/c/cancelar para salir"));
 
             var baggageType = await _createUseCase.ExecuteAsync(name, maxWeight, basePrice);
             SpectreUi.MarkupLineOrPlain(
@@ -158,10 +158,10 @@ public class BaggageTypeConsoleUI : IModuleUI
                 newName = null;
 
             var newMaxWeightRaw = SpectreUi.PromptOptionalCancelable("Nuevo peso máximo (kg)", "Enter=omitir");
-            decimal? newMaxWeight = string.IsNullOrWhiteSpace(newMaxWeightRaw) ? null : decimal.Parse(newMaxWeightRaw);
+            decimal? newMaxWeight = string.IsNullOrWhiteSpace(newMaxWeightRaw) ? null : NumberInput.Parse(newMaxWeightRaw);
 
             var newBasePriceRaw = SpectreUi.PromptOptionalCancelable("Nuevo precio base", "Enter=omitir");
-            decimal? newBasePrice = string.IsNullOrWhiteSpace(newBasePriceRaw) ? null : decimal.Parse(newBasePriceRaw);
+            decimal? newBasePrice = string.IsNullOrWhiteSpace(newBasePriceRaw) ? null : NumberInput.Parse(newBasePriceRaw);
 
             await _updateUseCase.ExecuteAsync(id, newName, newMaxWeight, newBasePrice);
             SpectreUi.MarkupLineOrPlain("[green]Actualizado correctamente.[/]", "Actualizado correctamente.");

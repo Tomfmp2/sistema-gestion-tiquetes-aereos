@@ -264,7 +264,7 @@ public sealed class CheckinConsoleUI : IModuleUI
             var raw = SpectreUi.PromptOptionalCancelable(label, help);
             if (string.IsNullOrWhiteSpace(raw))
                 return null;
-            if (decimal.TryParse(raw, out var v))
+            if (NumberInput.TryParse(raw, out var v))
                 return v;
             SpectreUi.MarkupLineOrPlain("[red]Número inválido.[/]", "Número inválido.");
         }
