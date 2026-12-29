@@ -244,7 +244,7 @@ public static class LoginShell
         Console.WriteLine("2) Registrarse (nuevo usuario cliente)");
         Console.WriteLine("0) Salir");
         Console.Write("Elige una opción (número): ");
-        var raw = (Console.ReadLine() ?? string.Empty).Trim();
+        var raw = SpectreUi.ReadLine().Trim();
         return raw switch
         {
             "2" => LoginAction.Register,
@@ -258,9 +258,9 @@ public static class LoginShell
         Console.WriteLine("=== Inicio de sesión ===");
         Console.WriteLine("(Consola sin modo interactivo: la contraseña se verá al escribir.)");
         Console.Write("Usuario: ");
-        var username = Console.ReadLine()?.Trim() ?? "";
+        var username = SpectreUi.ReadLine().Trim();
         Console.Write("Contraseña: ");
-        var password = Console.ReadLine() ?? "";
+        var password = SpectreUi.ReadLine();
         return (username, password);
     }
 

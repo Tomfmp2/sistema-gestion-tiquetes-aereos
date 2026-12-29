@@ -87,6 +87,23 @@ public static class SpectreUi
     /// </summary>
     public static void DisableRichConsole() => CanUseAnsiPrompts = false;
 
+    /// <summary>
+    /// Lee una línea en modo texto. Si la entrada se cerró (un guion que terminó, un contenedor sin terminal)
+    /// sale del programa: los menús vuelven a preguntar ante cualquier error y se quedarían en un bucle sin fin.
+    /// </summary>
+    public static string ReadLine()
+    {
+        var line = Console.ReadLine();
+        if (line is null)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Se cerró la entrada. Hasta luego.");
+            Environment.Exit(0);
+        }
+
+        return line;
+    }
+
     public static void Clear()
     {
         if (!CanUseAnsiPrompts)
@@ -220,7 +237,7 @@ public static class SpectreUi
         if (!CanUseAnsiPrompts)
         {
             Console.WriteLine(message);
-            Console.ReadLine();
+            ReadLine();
             return;
         }
 
@@ -233,13 +250,13 @@ public static class SpectreUi
         {
             DisableRichConsole();
             Console.WriteLine(message);
-            Console.ReadLine();
+            ReadLine();
         }
         catch (InvalidOperationException)
         {
             DisableRichConsole();
             Console.WriteLine(message);
-            Console.ReadLine();
+            ReadLine();
         }
     }
 
@@ -249,25 +266,51 @@ public static class SpectreUi
         Pause();
     }
 
+    /// <summary>Muestra qué falló, sin el rastro de la pila: quien usa el programa no puede hacer nada con él.</summary>
     public static void ShowException(Exception ex)
     {
-        if (!CanUseAnsiPrompts)
-        {
-            Console.WriteLine(ex.ToString());
-            Pause();
-            return;
-        }
+        ShowError(ex);
+        Pause();
+    }
 
+    private static void ShowError(Exception ex)
+    {
+        var message = ExceptionFormatting.GetDiagnosticMessage(ex);
+        MarkupLineOrPlain($"[red]Error:[/] {Markup.Escape(message)}", $"Error: {message}");
+    }
+
+    /// <summary>Marco común de una opción de menú: cancelar o fallar vuelve al menú con un mensaje claro.</summary>
+    public static async Task RunOptionAsync(Func<Task> option)
+    {
         try
         {
-            AnsiConsole.WriteException(ex);
-            Pause();
+            await option();
         }
-        catch
+        catch (OperationCanceledException)
         {
-            DisableRichConsole();
-            Console.WriteLine(ex.ToString());
-            Pause();
+            MarkupLineOrPlain("[grey]Operación cancelada.[/]", "Operación cancelada.");
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+
+        Pause();
+    }
+
+    /// <summary>Repite la pregunta mientras la respuesta no sirva, en vez de perder lo que ya se había escrito.</summary>
+    public static T RetryUntilValid<T>(Func<T> attempt)
+    {
+        while (true)
+        {
+            try
+            {
+                return attempt();
+            }
+            catch (InvalidOperationException ex)
+            {
+                MarkupLineOrPlain($"[yellow]{Markup.Escape(ex.Message)}[/]", ex.Message);
+            }
         }
     }
 
@@ -288,7 +331,7 @@ public static class SpectreUi
         if (!CanUseAnsiPrompts)
         {
             Console.Write(help is null ? $"{label}: " : $"{label} ({help}): ");
-            var line = Console.ReadLine();
+            var line = ReadLine();
             return string.IsNullOrWhiteSpace(line) ? null : line.Trim();
         }
 
@@ -304,7 +347,7 @@ public static class SpectreUi
         {
             DisableRichConsole();
             Console.Write(help is null ? $"{label}: " : $"{label} ({help}): ");
-            var line = Console.ReadLine();
+            var line = ReadLine();
             return string.IsNullOrWhiteSpace(line) ? null : line.Trim();
         }
     }
@@ -383,7 +426,13 @@ public static class SpectreUi
 
         try
         {
-            return AnsiConsole.Confirm($"[yellow]{label}[/]?", defaultValue);
+            return AnsiConsole.Prompt(new ConfirmationPrompt($"[yellow]{label}[/]")
+            {
+                Yes = 's',
+                No = 'n',
+                DefaultValue = defaultValue,
+                InvalidChoiceMessage = "[red]Responde s o n.[/]"
+            });
         }
         catch
         {
@@ -397,7 +446,7 @@ public static class SpectreUi
         Console.Write(
             $"{label} [s/n, sí/no, 1/0; Enter = {(defaultValue ? "sí" : "no")}]: "
         );
-        var raw = (Console.ReadLine() ?? string.Empty).Trim();
+        var raw = ReadLine().Trim();
         if (string.IsNullOrWhiteSpace(raw))
             return defaultValue;
         if (bool.TryParse(raw, out var b))

@@ -159,7 +159,7 @@ public static class MenuLogic
         }
         else
         {
-            foreach (var titleLine in StripMarkupTitle(title).Split(
+            foreach (var titleLine in Markup.Remove(title).Split(
                          '\n',
                          StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
                      ))
@@ -169,15 +169,15 @@ public static class MenuLogic
         }
 
         for (var i = 0; i < items.Count; i++)
-            Console.WriteLine($"  {i + 1}. {items[i].Label}");
+            Console.WriteLine($"  {i + 1}. {Markup.Remove(items[i].Label)}");
 
-        Console.Write("Elija una opción: ");
-        var line = Console.ReadLine();
+        Console.Write("Elige una opción: ");
+        var line = SpectreUi.ReadLine();
         if (!int.TryParse(line, out var n) || n < 1 || n > items.Count)
         {
             Console.WriteLine("Opción no válida.");
             Console.WriteLine("Pulse Enter para continuar…");
-            Console.ReadLine();
+            SpectreUi.ReadLine();
             return;
         }
 
@@ -187,28 +187,7 @@ public static class MenuLogic
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex.ToString());
-            Console.WriteLine("Pulse Enter para continuar…");
-            Console.ReadLine();
+            SpectreUi.ShowException(ex);
         }
-    }
-
-    private static string StripMarkupTitle(string title)
-    {
-        var t = title;
-        var i = 0;
-        while (i < t.Length)
-        {
-            var open = t.IndexOf('[', i);
-            if (open < 0)
-                break;
-            var close = t.IndexOf(']', open);
-            if (close < 0)
-                break;
-            t = t.Remove(open, close - open + 1);
-            i = open;
-        }
-
-        return string.IsNullOrWhiteSpace(t) ? "Opciones:" : t.Trim();
     }
 }

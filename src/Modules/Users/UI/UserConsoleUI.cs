@@ -593,7 +593,7 @@ public sealed class UserConsoleUI : IModuleUI
         }
 
         Console.Write("Rol (escriba el nombre, p.ej. admin): ");
-        var roleInput = (Console.ReadLine() ?? string.Empty).Trim();
+        var roleInput = SpectreUi.ReadLine().Trim();
         if (string.IsNullOrWhiteSpace(roleInput))
             throw new InvalidOperationException("Rol es obligatorio.");
 
@@ -627,7 +627,7 @@ public sealed class UserConsoleUI : IModuleUI
         }
 
         Console.Write("Tipo de documento (código, p.ej. CC/PAS): ");
-        var code = (Console.ReadLine() ?? string.Empty).Trim();
+        var code = SpectreUi.ReadLine().Trim();
         if (string.IsNullOrWhiteSpace(code))
             throw new InvalidOperationException("Tipo de documento es obligatorio.");
 

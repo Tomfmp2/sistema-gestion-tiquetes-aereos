@@ -109,6 +109,7 @@ try
     {
         Console.WriteLine("No se pudo conectar a la base de datos.");
         Console.WriteLine("Verifica que MySQL esté instalado/encendido y que la cadena de conexión sea válida (MYSQL_CONNECTION o appsettings.json).");
+        Environment.ExitCode = 1;
     }
 }
 catch (Exception ex)
@@ -118,6 +119,8 @@ catch (Exception ex)
     {
         Console.Error.WriteLine($"Detalle: {ex.InnerException.Message}");
     }
+
+    Environment.ExitCode = 1;
 }
 
 static async Task TryCreateDatabaseIfMissingAsync()
