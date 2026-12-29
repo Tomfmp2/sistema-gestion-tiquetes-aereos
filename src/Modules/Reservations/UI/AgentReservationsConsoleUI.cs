@@ -10,7 +10,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
 namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.Reservations.UI;
 
 /// <summary>
-/// UI para Agente: puede crear/listar reservaciones para cualquier cliente (por documento).
+/// UI para Agente: reserva, consulta y hace el check-in de cualquier cliente (por documento).
 /// </summary>
 public sealed class AgentReservationsConsoleUI : IModuleUI
 {
@@ -37,13 +37,15 @@ public sealed class AgentReservationsConsoleUI : IModuleUI
         var exit = false;
         while (!exit)
         {
-            SpectreUi.ModuleHeader("Reservaciones (Agente)", "Crear y consultar reservaciones por cliente");
+            SpectreUi.ModuleHeader("Reservaciones (Agente)", "Reservar, confirmar y hacer check-in a nombre de un cliente");
             var items = new List<(string Label, Action Action)>
             {
                 ("Crear reservación para cliente", () => CreateForClient().GetAwaiter().GetResult()),
                 ("Listar reservaciones por cliente", () => SpectreUi.RunOptionAsync(ListByClient).GetAwaiter().GetResult()),
                 ("Consultar reservación por ID", () => SpectreUi.RunOptionAsync(GetById).GetAwaiter().GetResult()),
                 ("Confirmar reservación (por ID)", () => SpectreUi.RunOptionAsync(Confirm).GetAwaiter().GetResult()),
+                ("Check-in de un cliente", () => SpectreUi.RunOptionAsync(CheckinForClient).GetAwaiter().GetResult()),
+                ("Pases de abordar de un cliente", () => SpectreUi.RunOptionAsync(BoardingPassesOfClient).GetAwaiter().GetResult()),
                 ("Cancelar reservación (por ID)", () => SpectreUi.RunOptionAsync(Cancel).GetAwaiter().GetResult()),
                 ("Volver", () => exit = true),
             };
@@ -88,6 +90,18 @@ public sealed class AgentReservationsConsoleUI : IModuleUI
         SpectreUi.ModuleHeader("Reservaciones por cliente", null);
         var clientId = await ResolveClientIdByDocumentAsync(createIfMissing: false);
         await _screenOf(clientId).ListAsync($"Reservaciones del cliente {clientId}");
+    }
+
+    private async Task CheckinForClient()
+    {
+        SpectreUi.ModuleHeader("Check-in de un cliente", "Asigna los asientos y emite los pases de abordar");
+        await _screenOf(await ResolveClientIdByDocumentAsync(createIfMissing: false)).CheckinAsync();
+    }
+
+    private async Task BoardingPassesOfClient()
+    {
+        SpectreUi.ModuleHeader("Pases de abordar de un cliente", null);
+        await _screenOf(await ResolveClientIdByDocumentAsync(createIfMissing: false)).ViewBoardingPassesAsync();
     }
 
     private async Task GetById()

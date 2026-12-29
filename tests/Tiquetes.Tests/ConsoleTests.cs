@@ -112,7 +112,7 @@ public sealed class ConsoleTests(MySqlFixture fixture)
     }
 
     [Fact]
-    public async Task Un_agente_reserva_para_un_cliente_que_no_existia()
+    public async Task Un_agente_reserva_cobra_y_hace_el_check_in_de_un_cliente_nuevo()
     {
         await using var db = fixture.CreateContext();
         await AddUserAsync(db, "agente", AgentRoleId);
@@ -151,6 +151,32 @@ public sealed class ConsoleTests(MySqlFixture fixture)
         await program.ChooseAsync("Confirmar reservación");
         await program.AnswerAsync("ID reservación", reservation.Id.ToString());
         await program.ReadUntilAsync("Reservación confirmada.");
+        await program.AnswerAsync("Pulse una tecla", "");
+
+        await program.ChooseAsync("Check-in de un cliente");
+        await program.AnswerAsync("Código (p.ej. CC/PAS)", "CC");
+        await program.AnswerAsync("Número de documento", "CC-AGENTE-1");
+        await program.AnswerAsync("ID reservación a hacer check-in", reservation.Id.ToString());
+        await program.AnswerAsync("Piezas de equipaje de Rosa Nueva", "");
+        await program.ReadUntilAsync("Check-in realizado.");
+        await program.AnswerAsync("Pulse una tecla", "");
+        await program.ChooseAsync("Volver");
+
+        await program.ChooseAsync("Pagos");
+        await program.ChooseAsync("Registrar pago");
+        await program.AnswerAsync("ReservationId", reservation.Id.ToString());
+        await program.AnswerAsync("Monto", "180.000");
+        await program.AnswerAsync("Fecha pago (UTC)", "2026-01-15 10:30");
+        await program.ReadUntilAsync("Aprobado");
+        await program.AnswerAsync("Id", "99"); // No está en la tabla: vuelve a preguntar.
+        await program.AnswerAsync("Usa un Id de la tabla.", "2");
+        await program.ReadUntilAsync("Medio de pago");
+        await program.AnswerAsync("Id (0/c/cancelar", "1");
+        await program.ReadUntilAsync("Pago creado");
+
+        var payment = await db.Payments.AsNoTracking().SingleAsync(p => p.ReservationId == reservation.Id);
+        Assert.Equal(180_000m, payment.Amount);
+        Assert.Equal(2, payment.PaymentStatusId);
     }
 
     [Fact]

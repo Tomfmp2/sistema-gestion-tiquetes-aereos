@@ -68,8 +68,8 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
             {
                 ("Crear reservación", () => CreateAsync().GetAwaiter().GetResult()),
                 ("Listar mis reservaciones", () => SpectreUi.RunOptionAsync(() => ListAsync()).GetAwaiter().GetResult()),
-                ("Check-in", () => SpectreUi.RunOptionAsync(Checkin).GetAwaiter().GetResult()),
-                ("Ver ticket / pase de abordar", () => SpectreUi.RunOptionAsync(ViewTickets).GetAwaiter().GetResult()),
+                ("Check-in", () => SpectreUi.RunOptionAsync(CheckinAsync).GetAwaiter().GetResult()),
+                ("Ver ticket / pase de abordar", () => SpectreUi.RunOptionAsync(ViewBoardingPassesAsync).GetAwaiter().GetResult()),
                 ("Cancelar (por ID)", () => SpectreUi.RunOptionAsync(Cancel).GetAwaiter().GetResult()),
                 ("Volver", () => exit = true),
             };
@@ -510,7 +510,7 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
                 : throw new InvalidOperationException("Ese ID no está en la tabla.");
         });
 
-    private async Task Checkin()
+    public async Task CheckinAsync()
     {
         var pending = (await _checkins.GetUpcomingAsync(_clientId)).Where(r => r.PendingPassengers > 0).ToList();
         if (pending.Count == 0)
@@ -589,14 +589,14 @@ public sealed class ClientReservationsConsoleUI : IModuleUI
         return bags;
     }
 
-    private async Task ViewTickets()
+    public async Task ViewBoardingPassesAsync()
     {
         var withPass = await _checkins.GetWithBoardingPassAsync(_clientId);
         if (withPass.Count == 0)
         {
             SpectreUi.MarkupLineOrPlain(
-                "[grey]Todavía no tienes pases de abordar: se emiten al hacer check-in.[/]",
-                "Todavía no tienes pases de abordar: se emiten al hacer check-in."
+                "[grey]Todavía no hay pases de abordar: se emiten al hacer check-in.[/]",
+                "Todavía no hay pases de abordar: se emiten al hacer check-in."
             );
             return;
         }
