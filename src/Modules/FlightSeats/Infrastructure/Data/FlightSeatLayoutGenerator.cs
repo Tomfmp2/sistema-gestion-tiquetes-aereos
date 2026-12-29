@@ -18,37 +18,52 @@ public static class FlightSeatLayoutGenerator
         var list = new List<FlightSeatEntity>();
         foreach (var flight in flights)
         {
-            var configs = cabinConfigurations
-                .Where(c => c.AircraftId == flight.AircraftId)
-                .OrderBy(c => c.CabinTypeId)
-                .ThenBy(c => c.StartRow)
-                .ToList();
-            foreach (var cfg in configs)
+            foreach (var seat in BuildSeats(flight, cabinConfigurations))
             {
-                var letters = cfg.SeatLetters.Trim();
-                if (string.IsNullOrEmpty(letters))
-                    continue;
-                var letterCount = Math.Min(cfg.SeatsPerRow, letters.Length);
-                for (var row = cfg.StartRow; row <= cfg.EndRow; row++)
+                seat.Id = nextId++;
+                list.Add(seat);
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>Asientos de un solo vuelo, sin id: lo asigna la base al guardarlos.</summary>
+    public static IReadOnlyList<FlightSeatEntity> BuildSeats(
+        FlightEntity flight,
+        IReadOnlyList<CabinConfigurationEntity> cabinConfigurations
+    )
+    {
+        var list = new List<FlightSeatEntity>();
+        var configs = cabinConfigurations
+            .Where(c => c.AircraftId == flight.AircraftId)
+            .OrderBy(c => c.CabinTypeId)
+            .ThenBy(c => c.StartRow)
+            .ToList();
+        foreach (var cfg in configs)
+        {
+            var letters = cfg.SeatLetters.Trim();
+            if (string.IsNullOrEmpty(letters))
+                continue;
+            var letterCount = Math.Min(cfg.SeatsPerRow, letters.Length);
+            for (var row = cfg.StartRow; row <= cfg.EndRow; row++)
+            {
+                for (var i = 0; i < letterCount; i++)
                 {
-                    for (var i = 0; i < letterCount; i++)
-                    {
-                        var ch = letters[i];
-                        var code = $"{row}{ch}";
-                        if (code.Length > 5)
-                            code = code[^5..]; // varchar(5) en BD
-                        list.Add(
-                            new FlightSeatEntity
-                            {
-                                Id = nextId++,
-                                FlightId = flight.Id,
-                                SeatCode = code,
-                                CabinTypeId = cfg.CabinTypeId,
-                                LocationTypeId = GetLocationTypeId(ch),
-                                IsOccupied = false
-                            }
-                        );
-                    }
+                    var ch = letters[i];
+                    var code = $"{row}{ch}";
+                    if (code.Length > 5)
+                        code = code[^5..]; // varchar(5) en BD
+                    list.Add(
+                        new FlightSeatEntity
+                        {
+                            FlightId = flight.Id,
+                            SeatCode = code,
+                            CabinTypeId = cfg.CabinTypeId,
+                            LocationTypeId = GetLocationTypeId(ch),
+                            IsOccupied = false
+                        }
+                    );
                 }
             }
         }

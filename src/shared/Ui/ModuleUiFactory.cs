@@ -45,6 +45,7 @@ using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Application.Serv
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightRoles.UI;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Infrastructure.repository;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.UI;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightStatuses.Application.UseCases;
@@ -162,6 +163,8 @@ public static class ModuleUiFactory
     {
         var repo = new FlightRepository(ctx);
         return new FlightConsoleUI(
+            ctx,
+            new FlightSeatInventory(ctx),
             new CreateFlightUseCase(repo),
             new GetFlightByIdUseCase(repo),
             new GetAllFlightsUseCase(repo),
@@ -310,7 +313,7 @@ public static class ModuleUiFactory
     }
 
     public static FlightSeatConsoleUI CreateFlightSeatUi(AppDbContext ctx) =>
-        new(new FlightSeatRepository(ctx));
+        new(new FlightSeatRepository(ctx), new FlightSeatInventory(ctx));
 
     public static FlightAssignmentConsoleUI CreateFlightAssignmentUi(AppDbContext ctx)
     {

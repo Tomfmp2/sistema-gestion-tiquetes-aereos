@@ -1,4 +1,5 @@
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Interfaces;
+using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.Services;
 using sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.Application.UseCases;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Helpers;
 using sistema_gestor_de_tiquetes_aereos.Src.Shared.Ui;
@@ -8,10 +9,12 @@ namespace sistema_gestor_de_tiquetes_aereos.Src.Modules.FlightSeats.UI;
 public sealed class FlightSeatConsoleUI : IModuleUI
 {
     private readonly IFlightSeatRepository _repository;
+    private readonly FlightSeatInventory _inventory;
 
-    public FlightSeatConsoleUI(IFlightSeatRepository repository)
+    public FlightSeatConsoleUI(IFlightSeatRepository repository, FlightSeatInventory inventory)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        _inventory = inventory;
     }
 
     public async Task RunAsync()
@@ -51,6 +54,7 @@ public sealed class FlightSeatConsoleUI : IModuleUI
 
             var useCase = new CreateFlightSeatUseCase(_repository);
             var flightSeat = await useCase.ExecuteAsync(flightId, seatCode, cabinTypeId, locationTypeId, isOccupied);
+            await _inventory.RefreshUpcomingAsync(DateTime.UtcNow);
             SpectreUi.MarkupLineOrPlain($"[green]Asiento creado[/] id={flightSeat.Id}.", $"Asiento creado id={flightSeat.Id}.");
         }
         catch (OperationCanceledException)
@@ -167,6 +171,7 @@ public sealed class FlightSeatConsoleUI : IModuleUI
                 return;
             }
 
+            await _inventory.RefreshUpcomingAsync(DateTime.UtcNow);
             SpectreUi.MarkupLineOrPlain("[green]Actualizado correctamente.[/]", "Actualizado correctamente.");
             ShowFlightSeatCard(flightSeat);
         }
@@ -203,6 +208,7 @@ public sealed class FlightSeatConsoleUI : IModuleUI
                 return;
             }
 
+            await _inventory.RefreshUpcomingAsync(DateTime.UtcNow);
             SpectreUi.MarkupLineOrPlain("[green]Asiento eliminado correctamente.[/]", "Asiento eliminado correctamente.");
         }
         catch (OperationCanceledException)
