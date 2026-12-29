@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Compilación y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build sistema-gestor-de-tiquetes-aereos.sln -warnaserror
+      # Levantan su propio MySQL con Testcontainers.
+      - run: dotnet test tests/Tiquetes.Tests --no-build
+
+  arranque:
+    name: Arranque con Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ROOT_PASSWORD: solo-para-esta-prueba
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build app
+      # Sin terminal el programa pasa a modo texto y lee las respuestas de la entrada:
+      # iniciar sesión, usuario, contraseña, seguir, «Mis Millas» y «Ver mi saldo».
+      - name: Una clienta entra y ve su saldo
+        run: |
+          printf '%s\n' 1 luisa.herrera 12345 '' 2 1 |
+            docker compose run --rm --no-TTY app | tee salida.txt
+          grep --quiet '42.500 millas' salida.txt
+      - if: failure()
+        run: docker compose logs
